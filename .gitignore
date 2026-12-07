@@ -1,0 +1,11 @@
+.DS_Store
+.idea
+.env
+.envrc
+pgweb
+bin
+tmp/
+cover.out
+node_modules/
+dist/
+electron/bin/
