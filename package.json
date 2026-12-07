@@ -1,17 +1,21 @@
 {
-  "name": "pgweb-desktop",
-  "productName": "Pgweb",
+  "name": "database-management-ai",
+  "productName": "Database Management AI",
   "version": "0.17.0",
-  "description": "Cross-platform PostgreSQL database browser desktop app powered by Electron and Pgweb",
+  "description": "Database Management AI — PostgreSQL desktop studio with smart SQL autocomplete and AI Copilot",
   "main": "electron/main.js",
   "author": "jackydev95",
   "license": "MIT",
   "homepage": "https://github.com/jackydev95/pgweb",
   "packageManager": "pnpm@10.33.2",
   "scripts": {
+    "db:up": "node electron/scripts/ensure-postgres.js",
+    "seed:dbs": "node electron/scripts/seed-sample-dbs.js",
+    "db:down": "docker compose stop postgres",
+    "db:logs": "docker compose logs -f postgres",
     "build:backend": "node electron/scripts/build-backend.js",
-    "start": "pnpm run build:backend && node electron/scripts/start.js",
-    "dev": "node electron/scripts/start.js",
+    "start": "pnpm run db:up && pnpm run build:backend && node electron/scripts/start.js",
+    "dev": "pnpm run db:up && node electron/scripts/start.js",
     "dist:dir": "electron-builder --dir",
     "dist": "electron-builder",
     "dist:mac": "electron-builder --mac",
@@ -30,10 +34,11 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "com.jackydev95.pgweb",
-    "productName": "Pgweb",
+    "appId": "com.jackydev95.dbmanagement-ai",
+    "productName": "Database Management AI",
     "copyright": "Copyright © 2026 Pgweb Contributors",
     "beforePack": "electron/scripts/before-pack.js",
+    "afterSign": "electron/scripts/after-sign.js",
     "directories": {
       "output": "dist",
       "buildResources": "electron/build"

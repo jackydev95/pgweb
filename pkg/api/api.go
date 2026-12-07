@@ -351,6 +351,10 @@ func GetDatabases(c *gin.Context) {
 		return
 	}
 	conn := DB(c)
+	if conn == nil {
+		badRequest(c, errNotConnected)
+		return
+	}
 	if conn.External {
 		errorResponse(c, 403, errNotPermitted)
 		return
@@ -358,6 +362,43 @@ func GetDatabases(c *gin.Context) {
 
 	names, err := DB(c).Databases()
 	serveResult(c, names, err)
+}
+
+// CreateDatabase creates a new database on the active PostgreSQL connection
+func CreateDatabase(c *gin.Context) {
+	if command.Opts.LockSession {
+		badRequest(c, errSessionLocked)
+		return
+	}
+	if command.Opts.ReadOnly {
+		errorResponse(c, 403, errNotPermitted)
+		return
+	}
+	conn := DB(c)
+	if conn == nil {
+		badRequest(c, errNotConnected)
+		return
+	}
+	if conn.External {
+		errorResponse(c, 403, errNotPermitted)
+		return
+	}
+
+	opts := client.CreateDatabaseOptions{
+		Name:     c.Request.FormValue("name"),
+		Owner:    c.Request.FormValue("owner"),
+		Encoding: c.Request.FormValue("encoding"),
+		Template: c.Request.FormValue("template"),
+	}
+	if err := conn.CreateDatabase(opts); err != nil {
+		badRequest(c, err)
+		return
+	}
+
+	successResponse(c, gin.H{
+		"created":  true,
+		"database": strings.TrimSpace(opts.Name),
+	})
 }
 
 // GetObjects renders a list of database objects
@@ -368,6 +409,16 @@ func GetObjects(c *gin.Context) {
 		return
 	}
 	successResponse(c, client.ObjectsFromResult(result))
+}
+
+// GetSchemaContext renders tables, columns, foreign keys, and indexes for AI and smart autocomplete
+func GetSchemaContext(c *gin.Context) {
+	result, err := DB(c).SchemaContext()
+	if err != nil {
+		badRequest(c, err)
+		return
+	}
+	successResponse(c, result)
 }
 
 // GetSchemas renders list of available schemas

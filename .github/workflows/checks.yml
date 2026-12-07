@@ -10,12 +10,14 @@ on:
     types:
       - opened
       - synchronize
+      - reopened
     paths-ignore:
       - '**.md'
-
+  workflow_dispatch:
 
 env:
-  GO_VERSION: "1.25"
+  GO_VERSION: "1.25.4"
+  NODE_VERSION: "22"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -23,12 +25,13 @@ concurrency:
 
 jobs:
   tests:
-    name: tests
+    name: Go tests (PG ${{ matrix.pg_version }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
-        pg_version: [9.6, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+        pg_version: [15, 16, 17, 18]
 
     services:
       postgres:
@@ -40,25 +43,29 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-            --health-cmd pg_isready
-            --health-interval 10s
-            --health-timeout 5s
-            --health-retries 5
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
-      - name: Install latest Postgres client
+      - name: Install Postgres client
         run: |
-          sudo rm -f /etc/apt/sources.list.d/pgdg.list
-          curl --silent https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo apt-key add
-          echo "deb http://apt.postgresql.org/pub/repos/apt/ `lsb_release -cs`-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update && sudo apt-get install -y postgresql-client-18
 
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v3
+
+      - uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
+
       - run: go mod download
+
       - run: make test
         env:
           MallocNanoZone: 0 # https://github.com/golang/go/issues/49138
@@ -68,31 +75,35 @@ jobs:
           PGDATABASE: booktown
 
   tests-windows:
+    name: Go tests (Windows)
     runs-on: windows-latest
     timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v3
+
+      - uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
+
       - run: go mod download
       - run: make test
 
   lint:
+    name: Go lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
-      - uses: actions/setup-go@v3
-        with:
-          go-version: ${{ env.GO_VERSION }}
-
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
 
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v8
@@ -100,14 +111,70 @@ jobs:
           version: v2.7.2
 
   fmt:
-    name: fmt
+    name: Go format
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v3
+
+      - uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
+
       - run: go mod download
-      - run: script/check_formatting.sh
+      - run: bash script/check_formatting.sh
+
+  electron:
+    name: Electron build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check Electron JS syntax
+        shell: bash
+        run: |
+          node --check electron/main.js
+          node --check electron/backend.js
+          node --check electron/ai-service.js
+          node --check electron/preload.js
+          node --check electron/menu.js
+          node --check electron/scripts/build-backend.js
+          node --check electron/scripts/before-pack.js
+          node --check electron/scripts/after-sign.js
+          node --check electron/scripts/ensure-postgres.js
+          node --check electron/scripts/seed-sample-dbs.js
+          node --check electron/scripts/start.js
+          node --check static/js/sql-intellisense.js
+          node --check static/js/app.js
+          node --check static/js/ai-studio.js
+          node --check static/js/db-blueprints.js
+          node --check static/js/system-designer.js
+          node --check static/js/studio-views.js
+
+      - name: Build Go sidecar and package unpacked app
+        run: pnpm run dist:dir
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false

@@ -3,28 +3,31 @@ services:
   postgres:
     container_name: pgweb-postgres
     image: postgres:18
+    restart: unless-stopped
     ports:
-      - 5433:5432
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - data:/var/lib/postgresql
     environment:
-      POSTGRES_DB: pgweb
-      POSTGRES_PASSWORD: pgweb
-      POSTGRES_USER: pgweb
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
     healthcheck:
-      test: pg_isready -U pgweb -h 127.0.0.1
-      interval: 5s
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-postgres} -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
     networks:
       - pgweb
 
   pgweb:
     container_name: pgweb
-    image: sosedoff/pgweb:latest
+    image: jackydev95/pgweb:latest
     build: .
     environment:
-      PGWEB_DATABASE_URL: postgres://pgweb:pgweb@pgweb-postgres:5432/pgweb?sslmode=disable
+      PGWEB_DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@pgweb-postgres:5432/${POSTGRES_DB:-postgres}?sslmode=disable
     ports:
-      - 8081:8081
+      - "8081:8081"
     networks:
       - pgweb
     depends_on:

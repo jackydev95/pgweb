@@ -4,57 +4,121 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
 
 env:
-  GO_VERSION: "1.25"
+  GO_VERSION: "1.25.4"
+  NODE_VERSION: "22"
   CGO_ENABLED: 0
-  DOCKER_REPOSITORY: sosedoff/pgweb
-  GHCR_REPOSITORY: sosedoff/pgweb
 
 jobs:
+  electron-release:
+    name: Build Electron (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            build_cmd: pnpm exec electron-builder --mac --arm64 --x64 --publish never
+            artifacts: |
+              dist/*.dmg
+              dist/*.zip
+          - name: Windows
+            os: windows-latest
+            build_cmd: pnpm exec electron-builder --win --x64 --publish never
+            artifacts: |
+              dist/*.exe
+          - name: Linux
+            os: ubuntu-latest
+            build_cmd: pnpm exec electron-builder --linux --x64 --publish never
+            artifacts: |
+              dist/*.AppImage
+              dist/*.deb
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Electron installers
+        run: ${{ matrix.build_cmd }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pgweb-desktop-${{ matrix.name }}
+          path: ${{ matrix.artifacts }}
+          if-no-files-found: error
+
+      - name: Attach installers to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.artifacts }}
+          generate_release_notes: true
+
   docker-release:
-    name: Publish Docker images
+    name: Publish Docker image to GHCR
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v2
+        uses: docker/setup-qemu-action@v3
 
-      - name: Configure docker build context
-        uses: docker/setup-buildx-action@v2
+      - name: Configure Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-      - name: Set reference tags
+      - name: Set release metadata
         id: refs
         run: |
-          echo ::set-output name=SOURCE_NAME::${GITHUB_REF#refs/*/}
-          echo ::set-output name=SOURCE_BRANCH::${GITHUB_REF#refs/heads/}
-          echo ::set-output name=SOURCE_TAG::${GITHUB_REF#refs/tags/v}
+          echo "source_tag=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
+          echo "repo_lower=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
-      - name: Login to Docker Hub
-        uses: docker/login-action@v2
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
-      - name: Login to Github Container Registry
-        uses: docker/login-action@v2
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GH_TOKEN }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push docker images
-        uses: docker/build-push-action@v2
+      - name: Build and push Docker images
+        uses: docker/build-push-action@v6
         with:
           context: .
           push: true
           tags: |
-            ${{ env.DOCKER_REPOSITORY }}:${{ steps.refs.outputs.SOURCE_TAG }}
-            ${{ env.DOCKER_REPOSITORY }}:latest
-            ghcr.io/${{ env.GHCR_REPOSITORY }}:${{ steps.refs.outputs.SOURCE_TAG }}
-            ghcr.io/${{ env.GHCR_REPOSITORY }}:latest
-          platforms: linux/amd64,linux/arm64,linux/arm/v7
+            ghcr.io/${{ steps.refs.outputs.repo_lower }}:${{ steps.refs.outputs.source_tag }}
+            ghcr.io/${{ steps.refs.outputs.repo_lower }}:latest
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            CGO_ENABLED=${{ env.CGO_ENABLED }}

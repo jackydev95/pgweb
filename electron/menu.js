@@ -119,8 +119,8 @@ function buildAppMenu({ createWindow, getBackendLogs, restartBackend }) {
             const logs = getBackendLogs() || 'No backend logs captured yet.';
             dialog.showMessageBox({
               type: 'info',
-              title: 'Pgweb Backend Logs',
-              message: 'Recent Pgweb Sidecar Output',
+              title: 'Database Management AI — Backend Logs',
+              message: 'Recent Local PostgreSQL Engine Output',
               detail: logs.slice(-4000),
               buttons: ['OK'],
             });
@@ -128,7 +128,7 @@ function buildAppMenu({ createWindow, getBackendLogs, restartBackend }) {
         },
         { type: 'separator' },
         {
-          label: 'Pgweb GitHub Repository',
+          label: 'Database Management AI on GitHub',
           click: () => shell.openExternal('https://github.com/jackydev95/pgweb'),
         },
       ],

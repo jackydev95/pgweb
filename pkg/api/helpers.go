@@ -27,11 +27,15 @@ var (
 
 	// Paths that dont require database connection
 	allowedPaths = map[string]bool{
-		"/api/sessions":  true,
-		"/api/info":      true,
-		"/api/connect":   true,
-		"/api/bookmarks": true,
-		"/api/history":   true,
+		"/api/sessions":                  true,
+		"/api/info":                      true,
+		"/api/endpoints":                 true,
+		"/api/connect":                   true,
+		"/api/connect_localhost":         true,
+		"/api/discover_localhost":        true,
+		"/api/localhost_create_database": true,
+		"/api/bookmarks":                 true,
+		"/api/history":                   true,
 	}
 
 	// List of characters replaced by javascript code to make queries url-safe.

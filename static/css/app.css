@@ -8,7 +8,7 @@
   left: 250px;
   right: 0;
   height: 50px;
-  background: #79589f;
+  background: #008ddd;
 }
 
 #nav ul {
@@ -26,7 +26,7 @@
   line-height: 49px;
   font-size: 13px;
   padding: 0px 14px;
-  color: #d6cce2;
+  color: #d4eeff;
   font-weight: 500;
   margin: 0 1px;
   cursor: pointer;
@@ -84,7 +84,7 @@
   font-weight: bold;
   font-size: 14px;
   color: #fff;
-  background: #79589f;
+  background: #008ddd;
   z-index: 900;
 }
 
@@ -122,7 +122,7 @@
 
 #sidebar .current-database input.typeahead {
   display: none;
-  background: #79589f;
+  background: #008ddd;
   width: 200px;
   height: 22px;
   color: #fff;
@@ -339,8 +339,8 @@
 }
 
 #input .actions .btn-primary {
-  border-color: #7eb54e;
-  color: #7eb54e;
+  border-color: #008ddd;
+  color: #008ddd;
 }
 
 #input .actions .btn:hover {
@@ -350,8 +350,9 @@
 }
 
 #input .actions .btn-primary:hover {
-  color: #64903e;
-  border-color: #64903e;
+  background: #008ddd !important;
+  color: #ffffff;
+  border-color: #008ddd;
 }
 
 #input .actions #query_progress {
@@ -369,7 +370,7 @@
 }
 
 #input .actions .btn:hover {
-  background: #7eb154;
+  background: #008ddd;
 }
 
 #input .actions .btn-default:hover {
@@ -451,8 +452,8 @@
 }
 
 #pagination .filters .btn-primary {
-  border-color: #7eb54e;
-  color: #7eb54e;
+  border-color: #008ddd;
+  color: #008ddd;
   background: #fff;
   outline: none;
   float: left;
@@ -718,7 +719,13 @@
 }
 
 #edit_connection, #close_connection {
-  background: #79589f;
+  background: #008ddd;
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.7);
+}
+
+#edit_connection:hover, #close_connection:hover {
+  background: #0072b5;
   color: #fff;
   border-color: #fff;
 }
@@ -752,8 +759,8 @@
 .connection-settings .header h1 {
   text-align: center;
   text-shadow: 0px 1px 0px #fff;
-  color: #999;
-  font-weight: normal;
+  color: #008ddd;
+  font-weight: 600;
 }
 
 .connection-settings .header .version {
@@ -876,13 +883,13 @@
 }
 
 .schema .schema-container .schema-group ul li.active {
-  background: #f1f1f1;
-  color: #333;
+  background: #e6f4fc;
+  color: #0066a4;
   font-weight: bold;
 }
 
 .schema .schema-container .schema-group ul li:hover {
-  background: #f1f1f1;
+  background: #eef7fd;
 }
 
 .schema .schema-container .schema-group.expanded .fa-chevron-down {

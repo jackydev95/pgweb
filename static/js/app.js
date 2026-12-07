@@ -255,6 +255,17 @@ function loadSchemas() {
         $(".schema").addClass("expanded");
       }
 
+      if (Object.keys(data).length == 0) {
+        var emptyCard = $(
+          "<div class='sidebar-empty-state'>" +
+            "<div class='empty-title'>Chưa có bảng nào</div>" +
+            "<div class='empty-desc'>Database này đang trống. Bạn có thể tạo bảng mẫu ngay để thử Query & AI Suggest.</div>" +
+            "<button type='button' class='sidebar-empty-btn' id='insert_sample_schema_btn'><svg class='ui-ico' viewBox='0 0 24 24'><path d='M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z'/></svg> Tạo bảng mẫu SQL</button>" +
+          "</div>"
+        );
+        $("#objects").html(emptyCard);
+      }
+
       // Clear out all autocomplete objects
       autocompleteObjects = [];
       for (schema in data) {
@@ -274,6 +285,10 @@ function loadSchemas() {
       }
 
       bindContextMenus();
+
+      if (window.AIStudio) {
+        window.AIStudio.refreshSchema();
+      }
     });
   });
 }
@@ -300,6 +315,11 @@ function resetTable() {
   $("#results_header").html("");
   $("#results_body").html("");
   $("#results_view").html("").hide();
+  $("#apis_panel").hide();
+  $("#sidebar_apis_nav").removeClass("active");
+  if (window.StudioViews && window.StudioViews.hideAllStudioPanels) {
+    window.StudioViews.hideAllStudioPanels();
+  }
 
   $("#results").
     data("mode", "").
@@ -424,8 +444,18 @@ function buildTable(results, sortColumn, sortOrder, options) {
 
   if (results.error) {
     $("#results_header").html("");
-    $("#results_body").html("<tr><td>ERROR: " + results.error + "</tr></tr>");
+    $("#results_body").html(
+      "<tr><td class='query-error-cell'><strong>ERROR:</strong> " + escapeHtml(results.error) +
+      " <button type='button' class='btn btn-xs ai-fix-inline-btn' id='ai_fix_last_error'><i class='fa fa-magic'></i> Fix with AI</button></td></tr>"
+    );
+    if (window.AIStudio) {
+      window.AIStudio.setLastError(results.error);
+    }
     return;
+  }
+
+  if (window.AIStudio) {
+    window.AIStudio.setLastError("");
   }
 
   if (results.rows.length == 0) {
@@ -755,7 +785,8 @@ function showQueryPanel() {
   editor.focus();
 
   $("#input").show();
-  $("#body").prop("class", "")
+  $("#body").prop("class", "");
+  resizeInput($("#input").height() || 300);
 }
 
 function showConnectionPanel() {
@@ -794,6 +825,179 @@ function showActivityPanel() {
   apiCall("get", "/activity", {}, function(data) {
     buildTable(data, null, null, options);
   });
+}
+
+var apisPanelState = {
+  data: null,
+  category: "All"
+};
+
+function resolveApiSamplePath(rawPath) {
+  var sampleTable = (currentObject && currentObject.name) ? currentObject.name : "";
+  if (!sampleTable && apisPanelState.data && apisPanelState.data.table_endpoints && apisPanelState.data.table_endpoints.length) {
+    sampleTable = apisPanelState.data.table_endpoints[0].table;
+  }
+  if (!sampleTable) sampleTable = "users";
+  return rawPath.replace(":table", encodeURIComponent(sampleTable)).replace(":id", "1");
+}
+
+function buildCurlCommand(baseUrl, method, path) {
+  var cleanBase = String(baseUrl || window.location.origin).replace(/\/+$/, "");
+  var fullUrl = cleanBase + path;
+  if (method === "POST") {
+    return "curl -X POST \"" + fullUrl + "\"";
+  }
+  return "curl \"" + fullUrl + "\"";
+}
+
+function renderApisList() {
+  var container = $("#apis_list").empty();
+  var data = apisPanelState.data;
+  if (!data) return;
+
+  var q = $.trim($("#apis_search_input").val() || "").toLowerCase();
+  var cat = apisPanelState.category;
+  var baseUrl = data.base_url || window.location.origin;
+
+  var items = [];
+  if (cat === "LiveTables") {
+    var tbls = data.table_endpoints || [];
+    for (var t = 0; t < tbls.length; t++) {
+      var tb = tbls[t];
+      items.push(
+        { method: "GET", path: tb.rows_path, category: "LiveTables", description: "Đọc 50 dòng đầu từ bảng " + tb.table, safe_auto_run: true },
+        { method: "GET", path: tb.schema_path, category: "LiveTables", description: "Cấu trúc cột của bảng " + tb.table, safe_auto_run: true },
+        { method: "GET", path: tb.info_path, category: "LiveTables", description: "Dung lượng & ước lượng số dòng của " + tb.table, safe_auto_run: true }
+      );
+    }
+  } else {
+    var all = data.endpoints || [];
+    for (var i = 0; i < all.length; i++) {
+      if (cat === "All" || all[i].category === cat) {
+        items.push(all[i]);
+      }
+    }
+    if (cat === "All" && data.table_endpoints && data.table_endpoints.length) {
+      var firstTables = data.table_endpoints.slice(0, 6);
+      for (var k = 0; k < firstTables.length; k++) {
+        items.push({
+          method: "GET",
+          path: firstTables[k].rows_path,
+          category: "LiveTables",
+          description: "REST API đọc dữ liệu trực tiếp bảng " + firstTables[k].table,
+          safe_auto_run: true
+        });
+      }
+    }
+  }
+
+  var filtered = items.filter(function(item) {
+    if (!q) return true;
+    return (
+      item.path.toLowerCase().indexOf(q) !== -1 ||
+      item.description.toLowerCase().indexOf(q) !== -1 ||
+      item.method.toLowerCase().indexOf(q) !== -1 ||
+      (item.params && item.params.toLowerCase().indexOf(q) !== -1)
+    );
+  });
+
+  if (!filtered.length) {
+    container.append(
+      $("<div class='api-card'/>").text(
+        cat === "LiveTables"
+          ? "Database hiện tại chưa có bảng nào. Hãy tạo bảng hoặc chọn database khác để xem Live Table APIs."
+          : "Không tìm thấy API endpoint phù hợp."
+      )
+    );
+    return;
+  }
+
+  for (var idx = 0; idx < filtered.length; idx++) {
+    (function(item) {
+      var resolvedPath = resolveApiSamplePath(item.path);
+      var card = $("<div class='api-card'/>");
+      var top = $("<div class='api-card-top'/>");
+      var main = $("<div class='api-card-main'/>").append(
+        $("<span/>").addClass("api-method").addClass(item.method.toLowerCase()).text(item.method),
+        $("<code class='api-path'/>").text(resolvedPath),
+        $("<span class='api-cat-pill'/>").text(item.category)
+      );
+
+      var actions = $("<div class='api-card-actions'/>");
+      var copyBtn = $("<button type='button' class='btn btn-xs btn-default'/>")
+        .html("<i class='fa fa-copy'></i> Copy curl")
+        .on("click", function() {
+          copyToClipboard(buildCurlCommand(baseUrl, item.method, resolvedPath));
+          var btn = $(this);
+          btn.html("<i class='fa fa-check'></i> Copied");
+          setTimeout(function() { btn.html("<i class='fa fa-copy'></i> Copy curl"); }, 1200);
+        });
+      actions.append(copyBtn);
+
+      var respBox = $("<div class='api-response-box'/>");
+      var respHead = $("<div class='api-response-head'/>");
+      var respPre = $("<pre/>");
+      respBox.append(respHead, respPre);
+
+      if (item.method === "GET" && item.safe_auto_run) {
+        var testBtn = $("<button type='button' class='btn btn-xs btn-primary'/>")
+          .html("<i class='fa fa-play'></i> Test API")
+          .on("click", function() {
+            var btn = $(this);
+            var start = Date.now();
+            btn.prop("disabled", true).html("<i class='fa fa-spinner fa-spin'></i> Testing...");
+            var apiSubPath = resolvedPath.replace(/^\/?api/, "");
+            apiCall("get", apiSubPath, {}, function(resp) {
+              btn.prop("disabled", false).html("<i class='fa fa-play'></i> Test API");
+              var ms = Date.now() - start;
+              respHead.text("GET " + resolvedPath + " · " + ms + " ms");
+              respPre.text(JSON.stringify(resp, null, 2));
+              respBox.addClass("open");
+            });
+          });
+        actions.append(testBtn);
+      }
+
+      top.append(main, actions);
+      card.append(top);
+      card.append($("<div class='api-card-desc'/>").text(item.description));
+      if (item.params) {
+        card.append($("<div class='api-card-params'/>").html("Params: <code>" + escapeHtml(item.params) + "</code>"));
+      }
+      card.append(respBox);
+      container.append(card);
+    })(filtered[idx]);
+  }
+}
+
+function loadEndpointsCatalog(renderPanel) {
+  apiCall("get", "/endpoints", {}, function(data) {
+    if (!data || data.error) return;
+    apisPanelState.data = data;
+    var count = (data.endpoints ? data.endpoints.length : 0);
+    $("#sidebar_apis_count").text(count);
+    if (renderPanel) {
+      $("#apis_base_url").text(data.base_url || window.location.origin);
+      var tableCount = data.table_endpoints ? data.table_endpoints.length : 0;
+      $("#apis_meta_summary").text(
+        (data.server_version || "PostgreSQL Localhost") +
+        (data.current_db ? " · DB: " + data.current_db : "") +
+        " · " + count + " endpoints · " + tableCount + " live table APIs"
+      );
+      renderApisList();
+    }
+  });
+}
+
+function showAPIsPanel() {
+  resetTable();
+  setCurrentTab("table_apis");
+  $("#sidebar_apis_nav").addClass("active");
+  $("#input").hide();
+  $("#body").prop("class", "full");
+  $("#results").hide();
+  $("#apis_panel").show();
+  loadEndpointsCatalog(true);
 }
 
 function showQueryProgressMessage() {
@@ -1041,6 +1245,13 @@ function initEditor() {
     enableLiveAutocompletion: true,
   });
   editor.completers.push(objectAutocompleter);
+  if (window.SqlIntellisense && window.SqlIntellisense.createSmartCompleter) {
+    editor.completers.push(
+      window.SqlIntellisense.createSmartCompleter(function() {
+        return getCurrentObject().name;
+      })
+    );
+  }
 
   editor.setFontSize(13);
   editor.setTheme("ace/theme/tomorrow");
@@ -1067,6 +1278,28 @@ function initEditor() {
     exec: function(editor) {
       runExplain();
     }
+  }, {
+    name: "ai_suggest",
+    bindKey: {
+      win: "Ctrl-K",
+      mac: "Command-K"
+    },
+    exec: function() {
+      if (window.AIStudio) {
+        window.AIStudio.triggerInlineSuggest();
+      }
+    }
+  }, {
+    name: "format_sql",
+    bindKey: {
+      win: "Ctrl-Shift-F",
+      mac: "Command-Shift-F"
+    },
+    exec: function() {
+      if (window.AIStudio) {
+        window.AIStudio.formatCurrentSql();
+      }
+    }
   }]);
 
   editor.on("change", function() {
@@ -1076,7 +1309,29 @@ function initEditor() {
 
     writeQueryTimeout = setTimeout(function() {
       localStorage.setItem("pgweb_query", editor.getValue());
-    }, 1000);
+      if (window.AIStudio && window.AIStudio.renderSqlSuggestions) {
+        window.AIStudio.renderSqlSuggestions();
+      }
+    }, 250);
+  });
+
+  // Auto-open SQL autocomplete immediately after typing "." (alias.col) or SQL clauses
+  editor.commands.on("afterExec", function(e) {
+    if (!e || !e.command || e.command.name !== "insertstring") return;
+    var ch = e.args;
+    if (ch !== "." && ch !== " ") return;
+    var pos = editor.getCursorPosition();
+    var lineBefore = editor.getSession().getLine(pos.row).slice(0, pos.column);
+    var shouldTrigger =
+      (ch === "." && /[a-zA-Z_][\w$]*\.$/.test(lineBefore)) ||
+      (ch === " " && /\b(SELECT|FROM|JOIN|WHERE|AND|OR|ON|GROUP\s+BY|ORDER\s+BY|HAVING|UPDATE|INTO|SET)\s+$/i.test(lineBefore));
+    if (shouldTrigger) {
+      setTimeout(function() {
+        if (editor && !(editor.completer && editor.completer.activated)) {
+          editor.execCommand("startAutocomplete");
+        }
+      }, 20);
+    }
   });
 
   var query = localStorage.getItem("pgweb_query");
@@ -1100,11 +1355,13 @@ function addShortcutTooltips() {
 // Get the latest release from Github API
 function getLatestReleaseInfo(current) {
   try {
-    $.get("https://api.github.com/repos/sosedoff/pgweb/releases/latest", function(release) {
-      if (release.name != current.version) {
+    $.get("https://api.github.com/repos/jackydev95/pgweb/releases/latest", function(release) {
+      if (release && release.name && release.name != current.version) {
         var message = "Update available. Check out " + release.tag_name + " on <a target='_blank' href='" + release.html_url + "'>Github</a>";
         $(".connection-settings .update").html(message).fadeIn();
       }
+    }).fail(function() {
+      // Ignore when no GitHub releases have been published yet.
     });
   }
   catch(error) {
@@ -1112,11 +1369,874 @@ function getLatestReleaseInfo(current) {
   }
 }
 
+function isAutoConnectLocalhostEnabled() {
+  var saved = localStorage.getItem("dbai_auto_connect_localhost");
+  return saved === null ? true : saved === "1";
+}
+
+function getSavedLocalhostConfig() {
+  try {
+    var raw = localStorage.getItem("dbai_last_localhost_conn");
+    if (raw) return JSON.parse(raw);
+  } catch (e) {
+    // ignore
+  }
+  return {};
+}
+
+function getConnectionHistory() {
+  try {
+    var raw = localStorage.getItem("dbai_conn_history");
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      return {
+        hosts: Array.isArray(parsed.hosts) ? parsed.hosts : [],
+        ports: Array.isArray(parsed.ports) ? parsed.ports : [],
+        users: Array.isArray(parsed.users) ? parsed.users : [],
+        dbs:   Array.isArray(parsed.dbs)   ? parsed.dbs   : [],
+        urls:  Array.isArray(parsed.urls)  ? parsed.urls  : []
+      };
+    }
+  } catch (e) {
+    // ignore
+  }
+  return { hosts: [], ports: [], users: [], dbs: [], urls: [] };
+}
+
+function pushUniqueHistory(arr, val, limit) {
+  var v = $.trim(val || "");
+  if (!v) return arr;
+  var filtered = arr.filter(function(item) { return item !== v; });
+  filtered.unshift(v);
+  return filtered.slice(0, limit || 10);
+}
+
+function recordConnectionHistory(host, port, user, db, url) {
+  var h = getConnectionHistory();
+  if (host) h.hosts = pushUniqueHistory(h.hosts, host, 8);
+  if (port) h.ports = pushUniqueHistory(h.ports, port, 6);
+  if (user) h.users = pushUniqueHistory(h.users, user, 8);
+  if (db)   h.dbs   = pushUniqueHistory(h.dbs, db, 15);
+  if (url)  h.urls  = pushUniqueHistory(h.urls, url, 8);
+  try {
+    localStorage.setItem("dbai_conn_history", JSON.stringify(h));
+  } catch (e) {
+    // ignore
+  }
+}
+
+function saveLocalhostConfigIfLocal(host, port, user, db, sslmode) {
+  recordConnectionHistory(host, port, user, db, "");
+  var h = $.trim(host || "").toLowerCase();
+  if (h === "localhost" || h === "127.0.0.1" || h === "::1") {
+    try {
+      localStorage.setItem("dbai_last_localhost_conn", JSON.stringify({
+        host: $.trim(host),
+        port: $.trim(port) || "5432",
+        user: $.trim(user),
+        db: $.trim(db),
+        sslmode: sslmode || "disable"
+      }));
+    } catch (e) {
+      // ignore
+    }
+  }
+}
+
+function closeAllInputCombos(exceptWrap) {
+  $(".input-combo-wrap.open").each(function() {
+    if (!exceptWrap || this !== exceptWrap) {
+      $(this).removeClass("open");
+    }
+  });
+}
+
+function attachInputCombo(inputSelector, getItemsFn, onSelectFn) {
+  var $input = $(inputSelector);
+  var $wrap = $input.closest(".input-combo-wrap");
+  var $menu = $wrap.find(".input-combo-menu");
+  var $toggle = $wrap.find(".input-combo-toggle");
+  if (!$input.length || !$wrap.length) return;
+
+  function render(filterText) {
+    var items = getItemsFn() || [];
+    var currentVal = $.trim($input.val() || "");
+    var q = $.trim(filterText || "").toLowerCase();
+
+    var filtered = q
+      ? items.filter(function(item) {
+          return item.value.toLowerCase().indexOf(q) !== -1 ||
+            (item.label && item.label.toLowerCase().indexOf(q) !== -1) ||
+            (item.badge && item.badge.toLowerCase().indexOf(q) !== -1);
+        })
+      : items;
+
+    $menu.empty();
+    if (!filtered.length) {
+      $menu.append($("<div class='input-combo-empty'/>").text("Không có mục gợi ý — tiếp tục nhập tự do"));
+      return;
+    }
+
+    for (var i = 0; i < filtered.length; i++) {
+      (function(item) {
+        var row = $("<div class='input-combo-item'/>")
+          .toggleClass("selected", item.value === currentVal);
+        var main = $("<div class='combo-main'/>");
+        if (item.iconHtml) {
+          main.append(item.iconHtml);
+        }
+        main.append($("<span/>").text(item.label || item.value));
+        row.append(main);
+        if (item.badge) {
+          row.append($("<span class='combo-badge'/>").text(item.badge));
+        }
+        row.on("mousedown", function(e) {
+          e.preventDefault();
+          $input.val(item.value).trigger("change");
+          $wrap.removeClass("open");
+          if (onSelectFn) onSelectFn(item);
+        });
+        $menu.append(row);
+      })(filtered[i]);
+    }
+  }
+
+  $toggle.on("mousedown", function(e) {
+    e.preventDefault();
+    if ($input.prop("disabled")) return;
+    var wasOpen = $wrap.hasClass("open");
+    closeAllInputCombos($wrap[0]);
+    if (wasOpen) {
+      $wrap.removeClass("open");
+    } else {
+      render("");
+      $wrap.addClass("open");
+      $input.focus();
+    }
+  });
+
+  $input.on("focus", function() {
+    if ($input.prop("disabled")) return;
+    closeAllInputCombos($wrap[0]);
+    render("");
+    $wrap.addClass("open");
+  });
+
+  $input.on("input", function() {
+    if ($input.prop("disabled")) return;
+    render($input.val());
+    $wrap.addClass("open");
+  });
+
+  $input.on("blur", function() {
+    setTimeout(function() {
+      $wrap.removeClass("open");
+    }, 150);
+  });
+
+  $input.on("keydown", function(e) {
+    if (e.key === "Escape") {
+      $wrap.removeClass("open");
+      return;
+    }
+    if (!$wrap.hasClass("open")) return;
+    var $items = $menu.find(".input-combo-item");
+    if (!$items.length) return;
+    var curIdx = $items.index($items.filter(".selected").first());
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      var nextIdx = (curIdx + 1) % $items.length;
+      $items.removeClass("selected").eq(nextIdx).addClass("selected")[0].scrollIntoView({ block: "nearest" });
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      var prevIdx = curIdx <= 0 ? $items.length - 1 : curIdx - 1;
+      $items.removeClass("selected").eq(prevIdx).addClass("selected")[0].scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter" && curIdx >= 0) {
+      e.preventDefault();
+      $items.eq(curIdx).trigger("mousedown");
+    }
+  });
+}
+
+function getActiveDiscoveredInstance() {
+  if (!discoveredLocalhostInstances.length) return null;
+  var curPort = $.trim($("#pg_port").val());
+  for (var i = 0; i < discoveredLocalhostInstances.length; i++) {
+    if (discoveredLocalhostInstances[i].port === curPort) {
+      return discoveredLocalhostInstances[i];
+    }
+  }
+  return discoveredLocalhostInstances[0];
+}
+
+var PRESET_CONNECTIONS = [
+  {
+    name: "peach_identity",
+    url: "postgresql://peach_identity:local-development-only@localhost:5433/peach_identity?sslmode=disable",
+    host: "localhost",
+    port: "5433",
+    user: "peach_identity",
+    password: "local-development-only",
+    db: "peach_identity",
+    sslmode: "disable",
+    badge: "Local :5433"
+  }
+];
+
+function applyPresetConnectionToStandardForm(preset) {
+  if (!preset) return;
+  $("#pg_host").val(preset.host);
+  $("#pg_port").val(preset.port);
+  $("#pg_user").val(preset.user);
+  $("#pg_password").val(preset.password || "");
+  $("#pg_db").val(preset.db);
+  $("#connection_ssl").val(preset.sslmode || "disable");
+}
+
+function initConnectionCombos() {
+  var dbIcon = '<svg class="ui-ico" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>';
+  var hostIcon = '<svg class="ui-ico" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/></svg>';
+  var userIcon = '<svg class="ui-ico" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+
+  function dedupeItems(list) {
+    var seen = {};
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var k = list[i].value;
+      if (!k || seen[k]) continue;
+      seen[k] = true;
+      out.push(list[i]);
+    }
+    return out;
+  }
+
+  attachInputCombo("#pg_host", function() {
+    var items = [];
+    for (var i = 0; i < discoveredLocalhostInstances.length; i++) {
+      var inst = discoveredLocalhostInstances[i];
+      items.push({
+        value: inst.host,
+        label: inst.host,
+        badge: inst.version + " :" + inst.port,
+        iconHtml: hostIcon,
+        instanceIndex: i
+      });
+    }
+    items.push({ value: "localhost", label: "localhost", badge: "Local", iconHtml: hostIcon });
+    items.push({ value: "127.0.0.1", label: "127.0.0.1", badge: "Loopback", iconHtml: hostIcon });
+    var h = getConnectionHistory();
+    for (var j = 0; j < h.hosts.length; j++) {
+      items.push({ value: h.hosts[j], label: h.hosts[j], badge: "Recent", iconHtml: hostIcon });
+    }
+    return dedupeItems(items);
+  }, function(item) {
+    if (typeof item.instanceIndex === "number") {
+      selectDiscoveredLocalhostInstance(item.instanceIndex);
+    }
+  });
+
+  attachInputCombo("#pg_port", function() {
+    var items = [];
+    for (var i = 0; i < discoveredLocalhostInstances.length; i++) {
+      var inst = discoveredLocalhostInstances[i];
+      items.push({
+        value: inst.port,
+        label: inst.port,
+        badge: "Active · " + (inst.databases ? inst.databases.length : 0) + " DB",
+        instanceIndex: i
+      });
+    }
+    items.push({ value: "5432", label: "5432", badge: "Default" });
+    items.push({ value: "5433", label: "5433", badge: "Docker" });
+    items.push({ value: "5434", label: "5434", badge: "Alt" });
+    var h = getConnectionHistory();
+    for (var j = 0; j < h.ports.length; j++) {
+      items.push({ value: h.ports[j], label: h.ports[j], badge: "Recent" });
+    }
+    return dedupeItems(items);
+  }, function(item) {
+    if (typeof item.instanceIndex === "number") {
+      selectDiscoveredLocalhostInstance(item.instanceIndex);
+    }
+  });
+
+  attachInputCombo("#pg_user", function() {
+    var items = [];
+    for (var i = 0; i < discoveredLocalhostInstances.length; i++) {
+      var inst = discoveredLocalhostInstances[i];
+      if (inst.user) {
+        items.push({ value: inst.user, label: inst.user, badge: "Localhost", iconHtml: userIcon });
+      }
+    }
+    var h = getConnectionHistory();
+    for (var j = 0; j < h.users.length; j++) {
+      items.push({ value: h.users[j], label: h.users[j], badge: "Recent", iconHtml: userIcon });
+    }
+    for (var p = 0; p < PRESET_CONNECTIONS.length; p++) {
+      items.push({
+        value: PRESET_CONNECTIONS[p].user,
+        label: PRESET_CONNECTIONS[p].user,
+        badge: PRESET_CONNECTIONS[p].badge,
+        iconHtml: userIcon,
+        preset: PRESET_CONNECTIONS[p]
+      });
+    }
+    items.push({ value: "postgres", label: "postgres", badge: "Default", iconHtml: userIcon });
+    items.push({ value: "pgweb", label: "pgweb", badge: "Docker", iconHtml: userIcon });
+    return dedupeItems(items);
+  }, function(item) {
+    if (item.preset) {
+      applyPresetConnectionToStandardForm(item.preset);
+    }
+  });
+
+  attachInputCombo("#pg_db", function() {
+    var items = [];
+    for (var p = 0; p < PRESET_CONNECTIONS.length; p++) {
+      var pr = PRESET_CONNECTIONS[p];
+      items.push({
+        value: pr.db,
+        label: pr.db,
+        badge: pr.badge,
+        iconHtml: dbIcon,
+        preset: pr
+      });
+    }
+    for (var i = 0; i < discoveredLocalhostInstances.length; i++) {
+      var inst = discoveredLocalhostInstances[i];
+      if (!inst.auth_required && inst.databases) {
+        for (var k = 0; k < inst.databases.length; k++) {
+          var dbName = inst.databases[k];
+          items.push({
+            value: dbName,
+            label: dbName,
+            badge: inst.host + ":" + inst.port,
+            iconHtml: dbIcon,
+            instanceIndex: i
+          });
+        }
+      }
+    }
+    var h = getConnectionHistory();
+    for (var j = 0; j < h.dbs.length; j++) {
+      items.push({ value: h.dbs[j], label: h.dbs[j], badge: "Recent", iconHtml: dbIcon });
+    }
+    items.push({ value: "postgres", label: "postgres", badge: "Default", iconHtml: dbIcon });
+    return dedupeItems(items);
+  }, function(item) {
+    if (item.preset) {
+      applyPresetConnectionToStandardForm(item.preset);
+    } else if (typeof item.instanceIndex === "number") {
+      var inst = discoveredLocalhostInstances[item.instanceIndex];
+      if (inst) {
+        $("#pg_host").val(inst.host);
+        $("#pg_port").val(inst.port);
+        if (inst.user) $("#pg_user").val(inst.user);
+        $("#connection_ssl").val(inst.sslmode || "disable");
+      }
+    }
+    $(".localhost-db-pill").each(function() {
+      $(this).toggleClass("active", $(this).data("db") === item.value);
+    });
+  });
+
+  attachInputCombo("#connection_url", function() {
+    var items = [];
+    for (var p = 0; p < PRESET_CONNECTIONS.length; p++) {
+      var pr = PRESET_CONNECTIONS[p];
+      items.push({
+        value: pr.url,
+        label: pr.url,
+        badge: pr.badge,
+        iconHtml: dbIcon
+      });
+    }
+    for (var i = 0; i < discoveredLocalhostInstances.length; i++) {
+      var inst = discoveredLocalhostInstances[i];
+      var dbs = inst.databases && inst.databases.length ? inst.databases : ["postgres"];
+      for (var d = 0; d < dbs.length; d++) {
+        var urlVal = "postgres://" + (inst.user || "postgres") + "@" + inst.host + ":" + inst.port + "/" + dbs[d] + "?sslmode=" + (inst.sslmode || "disable");
+        items.push({
+          value: urlVal,
+          label: inst.host + ":" + inst.port + "/" + dbs[d],
+          badge: inst.version,
+          iconHtml: dbIcon
+        });
+      }
+    }
+    var h = getConnectionHistory();
+    for (var j = 0; j < h.urls.length; j++) {
+      items.push({ value: h.urls[j], label: h.urls[j], badge: "Recent", iconHtml: dbIcon });
+    }
+    return dedupeItems(items);
+  });
+}
+
+function prefillLocalhostForm() {
+  var saved = getSavedLocalhostConfig();
+  if (!$("#pg_host").val()) {
+    $("#pg_host").val(saved.host || "localhost");
+  }
+  if (!$("#pg_port").val()) {
+    $("#pg_port").val(saved.port || "5432");
+  }
+  if (!$("#pg_user").val() && saved.user) {
+    $("#pg_user").val(saved.user);
+  }
+  if (!$("#pg_db").val() && saved.db) {
+    $("#pg_db").val(saved.db);
+  }
+  $("#connection_ssl").val(saved.sslmode || "disable");
+  $("#auto_connect_startup").prop("checked", isAutoConnectLocalhostEnabled());
+}
+
+var discoveredLocalhostInstances = [];
+
+function renderDiscoveredLocalhost(instances) {
+  discoveredLocalhostInstances = Array.isArray(instances) ? instances : [];
+  var dot = $("#localhost_status_dot");
+  var title = $("#localhost_status_title");
+  var instRow = $("#localhost_instance_row");
+  var instSelect = $("#localhost_instance_select");
+  var pillsBox = $("#localhost_db_pills");
+
+  pillsBox.empty();
+  instSelect.empty();
+
+  if (!discoveredLocalhostInstances.length) {
+    dot.removeClass("online").addClass("offline");
+    title.text("Chưa thấy PostgreSQL đang chạy trên localhost (5432-5436)");
+    instRow.hide();
+    pillsBox.append(
+      $("<span class='localhost-empty-note'/>").text("Bật Docker hoặc PostgreSQL local rồi nhấn ↻ để quét lại.")
+    );
+    return;
+  }
+
+  var totalDbs = 0;
+  var openCount = 0;
+  var firstReadyIdx = -1;
+
+  for (var i = 0; i < discoveredLocalhostInstances.length; i++) {
+    var inst = discoveredLocalhostInstances[i];
+    var dbCount = inst.databases ? inst.databases.length : 0;
+    totalDbs += dbCount;
+    if (!inst.auth_required) {
+      openCount++;
+      if (firstReadyIdx === -1) firstReadyIdx = i;
+    }
+    instSelect.append(
+      $("<option/>")
+        .val(i)
+        .text(
+          inst.host + ":" + inst.port + " · " + inst.version +
+          (inst.auth_required ? " (cần nhập user/pass)" : " (" + dbCount + " DBs)")
+        )
+    );
+  }
+
+  if (discoveredLocalhostInstances.length > 1) {
+    instRow.show();
+  } else {
+    instRow.hide();
+  }
+
+  dot.removeClass("offline").addClass("online");
+  title.text(
+    "Phát hiện " + discoveredLocalhostInstances.length + " Localhost PostgreSQL · " +
+    totalDbs + " database" + (totalDbs === 1 ? "" : "s")
+  );
+
+  // Auto-fill form from first authenticated instance (or first instance)
+  selectDiscoveredLocalhostInstance(firstReadyIdx !== -1 ? firstReadyIdx : 0, true);
+
+  // Render ALL databases across ALL discovered localhost instances so user sees everything immediately
+  var saved = getSavedLocalhostConfig();
+  var multiInst = discoveredLocalhostInstances.length > 1;
+
+  for (var idx = 0; idx < discoveredLocalhostInstances.length; idx++) {
+    (function (instItem, instIndex) {
+      if (instItem.auth_required) {
+        var matchedPreset = null;
+        for (var pIdx = 0; pIdx < PRESET_CONNECTIONS.length; pIdx++) {
+          if (String(PRESET_CONNECTIONS[pIdx].port) === String(instItem.port)) {
+            matchedPreset = PRESET_CONNECTIONS[pIdx];
+            break;
+          }
+        }
+        if (matchedPreset) {
+          var presetPill = $("<button type='button' class='localhost-db-pill'/>")
+            .data("db", matchedPreset.db)
+            .append(
+              $("<i class='fa fa-database'/>"),
+              $("<span/>").text(matchedPreset.db),
+              $("<span class='pill-port'/>").text(":" + matchedPreset.port)
+            )
+            .attr("title", "Bấm để điền & kết nối " + matchedPreset.url)
+            .on("click", function () {
+              $(".localhost-db-pill").removeClass("active");
+              $(this).addClass("active");
+              applyPresetConnectionToStandardForm(matchedPreset);
+              $("#connection_form").trigger("submit");
+            });
+          pillsBox.append(presetPill);
+          return;
+        }
+        var lockedPill = $("<button type='button' class='localhost-db-pill auth-locked'/>")
+          .append(
+            $("<i class='fa fa-lock'/>"),
+            $("<span/>").text(instItem.host + ":" + instItem.port + " (nhập user/pass)")
+          )
+          .attr("title", "Port " + instItem.port + " đang mở nhưng cần username/password riêng — bấm để điền Host/Port")
+          .on("click", function () {
+            selectDiscoveredLocalhostInstance(instIndex, false);
+            $("#pg_user").focus();
+          });
+        pillsBox.append(lockedPill);
+        return;
+      }
+
+      var dbs = instItem.databases || [];
+      for (var d = 0; d < dbs.length; d++) {
+        (function (dbName) {
+          var pill = $("<button type='button' class='localhost-db-pill'/>")
+            .data("db", dbName)
+            .append(
+              $("<i class='fa fa-database'/>"),
+              $("<span/>").text(dbName),
+              multiInst ? $("<span class='pill-port'/>").text(":" + instItem.port) : ""
+            )
+            .attr("title", "Bấm để kết nối vào database " + dbName + " (" + instItem.host + ":" + instItem.port + ")")
+            .toggleClass("active", dbName === (saved.db || "postgres") && (!saved.port || saved.port === instItem.port))
+            .on("click", function () {
+              $(".localhost-db-pill").removeClass("active");
+              $(this).addClass("active");
+              $("#pg_host").val(instItem.host);
+              $("#pg_port").val(instItem.port);
+              $("#pg_user").val(instItem.user);
+              $("#pg_db").val(dbName);
+              $("#connection_ssl").val(instItem.sslmode || "disable");
+              autoConnectLocalhost({
+                silent: false,
+                override: {
+                  host: instItem.host,
+                  port: instItem.port,
+                  user: instItem.user,
+                  db: dbName,
+                  sslmode: instItem.sslmode || "disable"
+                }
+              });
+            });
+          pillsBox.append(pill);
+        })(dbs[d]);
+      }
+    })(discoveredLocalhostInstances[idx], idx);
+  }
+}
+
+function selectDiscoveredLocalhostInstance(idx, keepAllPills) {
+  var inst = discoveredLocalhostInstances[idx];
+  if (!inst) return;
+
+  $("#localhost_instance_select").val(String(idx));
+  $("#pg_host").val(inst.host || "localhost");
+  $("#pg_port").val(inst.port || "5432");
+  if (inst.user) {
+    $("#pg_user").val(inst.user);
+  }
+  $("#connection_ssl").val(inst.sslmode || "disable");
+
+  var saved = getSavedLocalhostConfig();
+  var preferredDb = (saved.db && inst.databases && inst.databases.indexOf(saved.db) !== -1)
+    ? saved.db
+    : ((inst.databases && inst.databases[0]) || "");
+  if (preferredDb) {
+    $("#pg_db").val(preferredDb);
+  }
+}
+
+var createDbMode = "connected";
+
+function openCreateDbModal(mode) {
+  createDbMode = mode === "localhost" ? "localhost" : "connected";
+  $("#create_db_name").val("");
+  $("#create_db_encoding").val("UTF8");
+  $("#create_db_template").val("");
+  $("#create_db_owner").val("");
+  $("#create_db_switch").prop("checked", true);
+  $("#create_db_status").text("").removeClass("ok err");
+  $("#create_db_submit").prop("disabled", false).text("Create Database");
+
+  if (createDbMode === "localhost") {
+    var h = $.trim($("#pg_host").val()) || "localhost";
+    var p = $.trim($("#pg_port").val()) || "5432";
+    $("#create_db_target_hint").text("Target: " + h + ":" + p);
+  } else {
+    $("#create_db_target_hint").text("Server: " + ($.trim($("#current_database").text()) || "active connection"));
+  }
+
+  $("#create_db_modal").addClass("open");
+  setTimeout(function() { $("#create_db_name").focus(); }, 40);
+}
+
+function closeCreateDbModal() {
+  $("#create_db_modal").removeClass("open");
+}
+
+function submitCreateDatabase() {
+  var name = $.trim($("#create_db_name").val());
+  var owner = $.trim($("#create_db_owner").val());
+  var encoding = $("#create_db_encoding").val();
+  var template = $("#create_db_template").val();
+  var shouldSwitch = $("#create_db_switch").is(":checked");
+  var $status = $("#create_db_status");
+  var $btn = $("#create_db_submit");
+
+  if (!name) {
+    $status.text("Vui lòng nhập tên database.").removeClass("ok").addClass("err");
+    $("#create_db_name").focus();
+    return;
+  }
+
+  $btn.prop("disabled", true).text("Creating...");
+  $status.text("⏳ Đang tạo database \"" + name + "\"...").removeClass("ok err");
+
+  if (createDbMode === "localhost") {
+    var host = $.trim($("#pg_host").val()) || "localhost";
+    var port = $.trim($("#pg_port").val()) || "5432";
+    var user = $.trim($("#pg_user").val());
+    var password = $("#pg_password").val();
+    var sslmode = $("#connection_ssl").val() || "disable";
+
+    apiCall("post", "/localhost_create_database", {
+      host: host,
+      port: port,
+      user: user,
+      password: password,
+      sslmode: sslmode,
+      name: name,
+      owner: owner,
+      encoding: encoding,
+      template: template
+    }, function(resp) {
+      $btn.prop("disabled", false).text("Create Database");
+      if (resp.error) {
+        $status.text("✗ " + resp.error).removeClass("ok").addClass("err");
+        return;
+      }
+
+      $status.text("✓ Đã tạo database \"" + resp.database + "\"!").removeClass("err").addClass("ok");
+      $("#pg_db").val(resp.database);
+      loadLocalhostDiscovery();
+
+      if (shouldSwitch) {
+        setTimeout(function() {
+          closeCreateDbModal();
+          autoConnectLocalhost({
+            silent: false,
+            override: {
+              host: resp.host || host,
+              port: resp.port || port,
+              user: resp.user || user,
+              db: resp.database,
+              sslmode: resp.sslmode || sslmode
+            }
+          });
+        }, 350);
+      } else {
+        setTimeout(closeCreateDbModal, 700);
+      }
+    });
+    return;
+  }
+
+  apiCall("post", "/databases", {
+    name: name,
+    owner: owner,
+    encoding: encoding,
+    template: template
+  }, function(resp) {
+    $btn.prop("disabled", false).text("Create Database");
+    if (resp.error) {
+      $status.text("✗ " + resp.error).removeClass("ok").addClass("err");
+      return;
+    }
+
+    $status.text("✓ Đã tạo database \"" + resp.database + "\"!").removeClass("err").addClass("ok");
+    if (shouldSwitch) {
+      setTimeout(function() {
+        closeCreateDbModal();
+        switchDatabaseTo(resp.database);
+      }, 350);
+    } else {
+      loadSidebarDatabases();
+      setTimeout(closeCreateDbModal, 700);
+    }
+  });
+}
+
+function loadSidebarDatabases(currentDbName) {
+  var $select = $("#sidebar_db_select");
+  if (!$select.length) return;
+
+  apiCall("get", "/databases", {}, function(dbs) {
+    if (!Array.isArray(dbs)) return;
+    var activeDb = currentDbName || $.trim($("#current_database").text());
+    $select.empty();
+    for (var i = 0; i < dbs.length; i++) {
+      var name = dbs[i];
+      $select.append(
+        $("<option/>")
+          .val(name)
+          .text(name)
+          .prop("selected", name === activeDb)
+      );
+    }
+  });
+}
+
+function switchDatabaseTo(dbName) {
+  if (!dbName) return;
+  $("#sidebar_db_select").prop("disabled", true);
+  apiCall("post", "/switchdb", { db: dbName }, function(resp) {
+    $("#sidebar_db_select").prop("disabled", false);
+    if (resp.error) {
+      if (typeof showErrorBanner === "function") {
+        showErrorBanner("Switch DB failed: " + resp.error);
+      } else {
+        alert(resp.error);
+      }
+      loadSidebarDatabases();
+      return;
+    }
+
+    var newDb = resp.current_database || dbName;
+    $("#current_database").text(newDb);
+    saveLocalhostConfigIfLocal(
+      $("#pg_host").val() || getSavedLocalhostConfig().host || "localhost",
+      $("#pg_port").val() || getSavedLocalhostConfig().port || "5432",
+      $("#pg_user").val() || getSavedLocalhostConfig().user || "postgres",
+      newDb,
+      $("#connection_ssl").val() || "disable"
+    );
+    resetTable();
+    loadSchemas();
+    loadLocalQueries();
+    loadSidebarDatabases(newDb);
+    loadEndpointsCatalog(false);
+  });
+}
+
+function loadLocalhostDiscovery() {
+  if (appFeatures && appFeatures.bookmarks_only) {
+    $("#localhost_discovery_box").hide();
+    return;
+  }
+  $("#localhost_discovery_box").show();
+  $("#localhost_status_dot").removeClass("online offline");
+  $("#localhost_status_title").text("Đang quét Localhost PostgreSQL...");
+  $("#refresh_localhost_dbs i").addClass("fa-spin");
+
+  var saved = getSavedLocalhostConfig();
+  apiCall("get", "/discover_localhost", {
+    host: "localhost",
+    port: saved.port || "",
+    user: saved.user || ""
+  }, function(resp) {
+    $("#refresh_localhost_dbs i").removeClass("fa-spin");
+    if (!resp || resp.error) {
+      renderDiscoveredLocalhost([]);
+      return;
+    }
+    renderDiscoveredLocalhost(resp.instances || []);
+  });
+}
+
+function autoConnectLocalhost(opts) {
+  opts = opts || {};
+  var silent = Boolean(opts.silent);
+  var override = opts.override || null;
+  var btn = $("#auto_connect_localhost");
+  var saved = getSavedLocalhostConfig();
+
+  var formHost = $.trim($("#pg_host").val());
+  var formPort = $.trim($("#pg_port").val());
+  var formUser = $.trim($("#pg_user").val());
+  var formPass = $("#pg_password").val();
+  var formDb   = $.trim($("#pg_db").val());
+  var formSsl  = $("#connection_ssl").val();
+
+  var useForm = !silent && (formHost === "" || formHost === "localhost" || formHost === "127.0.0.1" || formHost === "::1");
+  var params = override ? {
+    host: override.host || "localhost",
+    port: override.port || "5432",
+    user: override.user || "",
+    password: formPass || "",
+    db: override.db || "postgres",
+    sslmode: override.sslmode || "disable"
+  } : {
+    host: (useForm && formHost) || saved.host || "localhost",
+    port: (useForm && formPort) || saved.port || "5432",
+    user: (useForm && formUser) || saved.user || "",
+    password: useForm ? formPass : "",
+    db: (useForm && formDb) || saved.db || "",
+    sslmode: (useForm && formSsl) || saved.sslmode || "disable"
+  };
+
+  $("#connection_error").hide();
+  $("#auto_connect_hint").hide();
+  btn.prop("disabled", true).html("<i class='fa fa-spinner fa-spin'></i> Connecting to Localhost...");
+
+  apiCall("post", "/connect_localhost", params, function(resp) {
+    btn.prop("disabled", false).html('<svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg> Auto Connect Localhost');
+
+    if (resp.error) {
+      connected = false;
+      if (silent) {
+        showConnectionSettings();
+        $(".connection-actions").show();
+        $("#auto_connect_hint")
+          .text("Auto-connect localhost: " + resp.error)
+          .show();
+      } else {
+        $("#connection_error").text(resp.error).show();
+      }
+      return;
+    }
+
+    connected = true;
+    saveLocalhostConfigIfLocal(
+      resp.connected_host || params.host,
+      resp.connected_port || params.port,
+      resp.connected_user || params.user,
+      resp.current_database || params.db,
+      params.sslmode
+    );
+
+    loadSchemas();
+    loadLocalQueries();
+
+    $("#connection_window").hide();
+    $("#current_database").text(resp.current_database);
+    loadSidebarDatabases(resp.current_database);
+    loadEndpointsCatalog(false);
+    $("#main").show();
+    if (window.AIStudio) window.AIStudio.setConnected(true);
+    setTimeout(function() { resizeInput(parseInt(sessionStorage.getItem("input_height") || "340", 10)); }, 30);
+    if (!appFeatures.session_lock) {
+      $(".connection-actions").show();
+    }
+  });
+}
+
 function showConnectionSettings() {
   // Show the current postgres version
   $(".connection-settings .version").text("v" + appInfo.version).show();
   $("#connection_window").show();
   initConnectionWindow();
+  prefillLocalhostForm();
+  loadLocalhostDiscovery();
 
   // Check github release page for updates
   getLatestReleaseInfo(appInfo);
@@ -1456,9 +2576,12 @@ function checkInputSize() {
 }
 
 function resizeInput(height) {
-  if (height < 100) height = 100;
+  if (height < 190) height = 190;
 
-  var diff = 50 + 12; // actions box + padding
+  var inlineBarHeight = $("#ai_inline_bar").is(":visible") ? $("#ai_inline_bar").outerHeight() : 0;
+  var suggestBarHeight = $("#sql_suggest_bar").is(":visible") ? $("#sql_suggest_bar").outerHeight() : 0;
+  var actionsHeight = $("#input .actions").outerHeight() || 48;
+  var diff = actionsHeight + 6 + inlineBarHeight + suggestBarHeight;
 
   $("#input").height(height);
   $("#input .input-wrapper").height(height - diff);
@@ -1495,7 +2618,7 @@ function onInputResize(event) {
   if (!inputResizing) return;
 
   var computedHeight = event.clientY - inputResizeOffset;
-  if (computedHeight < 150) computedHeight = 150;
+  if (computedHeight < 180) computedHeight = 180;
 
   resizeInput(computedHeight);
 }
@@ -1540,8 +2663,52 @@ $(document).ready(function() {
   $("#table_constraints").on("click", function() { showTableConstraints(); });
   $("#table_history").on("click",     function() { showQueryHistory();     });
   $("#table_query").on("click",       function() { showQueryPanel();       });
+  $(document).on("click", "#insert_sample_schema_btn", function() {
+    var sampleDDL =
+      "CREATE TABLE IF NOT EXISTS users (\n" +
+      "  id BIGSERIAL PRIMARY KEY,\n" +
+      "  email TEXT NOT NULL UNIQUE,\n" +
+      "  full_name TEXT NOT NULL,\n" +
+      "  status TEXT NOT NULL DEFAULT 'active',\n" +
+      "  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n" +
+      ");\n\n" +
+      "CREATE TABLE IF NOT EXISTS orders (\n" +
+      "  id BIGSERIAL PRIMARY KEY,\n" +
+      "  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n" +
+      "  total_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,\n" +
+      "  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n" +
+      ");\n\n" +
+      "INSERT INTO users (email, full_name, status) VALUES\n" +
+      "  ('an@example.com', 'Nguyen Van An', 'active'),\n" +
+      "  ('binh@example.com', 'Tran Thi Binh', 'active')\n" +
+      "ON CONFLICT (email) DO NOTHING;";
+    showQueryPanel();
+    editor.setValue(sampleDDL, -1);
+    editor.clearSelection();
+    editor.focus();
+  });
+
   $("#table_connection").on("click",  function() { showConnectionPanel();  });
   $("#table_activity").on("click",    function() { showActivityPanel();    });
+  $("#table_apis, #sidebar_apis_nav").on("click", function() { showAPIsPanel(); });
+
+  $("#apis_refresh_btn").on("click", function() {
+    loadEndpointsCatalog(true);
+  });
+  $("#apis_copy_base").on("click", function() {
+    var base = $("#apis_base_url").text();
+    copyToClipboard(base);
+    var btn = $(this);
+    btn.html("<i class='fa fa-check'></i> Copied");
+    setTimeout(function() { btn.html("<i class='fa fa-copy'></i> Copy Base URL"); }, 1200);
+  });
+  $("#apis_search_input").on("input", renderApisList);
+  $(document).on("click", ".apis-cat-tab", function() {
+    $(".apis-cat-tab").removeClass("active");
+    $(this).addClass("active");
+    apisPanelState.category = $(this).data("cat");
+    renderApisList();
+  });
 
   $("#run").on("click", function() {
     runQuery();
@@ -1756,6 +2923,12 @@ $(document).ready(function() {
     if (!confirm("Are you sure you want to disconnect?")) return;
 
     disconnect(function() {
+      connected = false;
+      $("#main").hide();
+      if (window.AIStudio) {
+        window.AIStudio.setConnected(false);
+        window.AIStudio.resetSchema();
+      }
       showConnectionSettings();
       resetTable();
       $("#close_connection_window").hide();
@@ -1809,13 +2982,16 @@ $(document).ready(function() {
     var inputs = [
       $("#connection_form input[type='text']"),
       $("#connection_form input[type='password']"),
-      $("#connection_ssl")
+      $("#connection_ssl"),
+      $("#connection_form .input-combo-toggle")
     ];
 
     inputs.forEach(function(selector) {
       selector.val("").prop("disabled", selection == "" ? "" : "disabled");
     });
   });
+
+  initConnectionCombos();
 
   $("#connection_form").on("submit", function(e) {
     e.preventDefault();
@@ -1848,7 +3024,7 @@ $(document).ready(function() {
     button.prop("disabled", true).text("Please wait...");
 
     apiCall("post", "/connect", params, function(resp) {
-      button.prop("disabled", false).text("Connect");
+      button.prop("disabled", false).html('<svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 2v6M8 6v4a4 4 0 0 0 8 0V6"/><path d="M12 14v8"/><path d="M6 6h12"/></svg> Connect');
 
       if (resp.error) {
         connected = false;
@@ -1856,14 +3032,76 @@ $(document).ready(function() {
       }
       else {
         connected = true;
+        var activeMode = $(".connection-group-switch button.active").attr("data");
+        if (activeMode === "scheme") {
+          recordConnectionHistory("", "", "", resp.current_database, params.url);
+        }
+        saveLocalhostConfigIfLocal(
+          $("#pg_host").val(),
+          $("#pg_port").val(),
+          $("#pg_user").val(),
+          resp.current_database || $("#pg_db").val(),
+          $("#connection_ssl").val()
+        );
         loadSchemas();
         loadLocalQueries();
 
         $("#connection_window").hide();
         $("#current_database").text(resp.current_database);
+        loadSidebarDatabases(resp.current_database);
+        loadEndpointsCatalog(false);
         $("#main").show();
+        if (window.AIStudio) window.AIStudio.setConnected(true);
+        setTimeout(function() { resizeInput(parseInt(sessionStorage.getItem("input_height") || "340", 10)); }, 30);
       }
     });
+  });
+
+  $("#auto_connect_localhost").on("click", function() {
+    autoConnectLocalhost({ silent: false });
+  });
+
+  $("#refresh_localhost_dbs").on("click", function() {
+    loadLocalhostDiscovery();
+  });
+
+  $("#localhost_instance_select").on("change", function() {
+    selectDiscoveredLocalhostInstance(Number($(this).val()) || 0);
+  });
+
+  $("#sidebar_db_select").on("change", function() {
+    var targetDb = $(this).val();
+    if (targetDb && targetDb !== $.trim($("#current_database").text())) {
+      switchDatabaseTo(targetDb);
+    }
+  });
+
+  $("#sidebar_refresh_dbs").on("click", function() {
+    loadSidebarDatabases();
+  });
+
+  $("#sidebar_create_db").on("click", function() {
+    openCreateDbModal("connected");
+  });
+
+  $("#localhost_create_db_btn").on("click", function() {
+    openCreateDbModal("localhost");
+  });
+
+  $("#create_db_close, #create_db_cancel").on("click", closeCreateDbModal);
+  $("#create_db_modal").on("click", function(e) {
+    if (e.target === this) closeCreateDbModal();
+  });
+  $("#create_db_form").on("submit", function(e) {
+    e.preventDefault();
+    submitCreateDatabase();
+  });
+  $(document).on("keydown", function(e) {
+    if (e.key === "Escape") closeCreateDbModal();
+  });
+
+  $("#auto_connect_startup").on("change", function() {
+    localStorage.setItem("dbai_auto_connect_localhost", $(this).is(":checked") ? "1" : "0");
   });
 
   initEditor();
@@ -1891,6 +3129,10 @@ $(document).ready(function() {
     getConnection(function(resp) {
       if (resp.error) {
         connected = false;
+        if (!appFeatures.bookmarks_only && isAutoConnectLocalhostEnabled()) {
+          autoConnectLocalhost({ silent: true });
+          return;
+        }
         showConnectionSettings();
         $(".connection-actions").show();
         return;
@@ -1901,7 +3143,11 @@ $(document).ready(function() {
       loadLocalQueries();
 
       $("#current_database").text(resp.current_database);
+      loadSidebarDatabases(resp.current_database);
+      loadEndpointsCatalog(false);
       $("#main").show();
+      if (window.AIStudio) window.AIStudio.setConnected(true);
+      setTimeout(function() { resizeInput(parseInt(sessionStorage.getItem("input_height") || "340", 10)); }, 30);
 
       if (!appFeatures.session_lock) {
         $(".connection-actions").show();

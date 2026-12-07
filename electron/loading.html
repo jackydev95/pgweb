@@ -7,7 +7,7 @@
     content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline';"
   />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pgweb</title>
+  <title>Database Management AI</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -15,7 +15,7 @@
       --card: #ffffff;
       --text: #1f2328;
       --muted: #59636e;
-      --accent: #336791;
+      --accent: #008ddd;
       --danger: #cf222e;
       --border: #d0d7de;
       --code-bg: #f0f3f6;
@@ -26,7 +26,7 @@
         --card: #161b22;
         --text: #e6edf3;
         --muted: #8b949e;
-        --accent: #58a6ff;
+        --accent: #008ddd;
         --danger: #f85149;
         --border: #30363d;
         --code-bg: #0d1117;
@@ -128,9 +128,17 @@
 </head>
 <body>
   <div class="card">
+    <div style="width:56px;height:56px;margin:0 auto 16px;border-radius:15px;background:linear-gradient(135deg,#00a0f5,#0072b5);display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px rgba(0,141,221,0.3);">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <ellipse cx="10" cy="5" rx="6.5" ry="2.5"></ellipse>
+        <path d="M3.5 5v12c0 1.4 2.9 2.5 6.5 2.5 1.2 0 2.3-.1 3.3-.3"></path>
+        <path d="M3.5 11c0 1.4 2.9 2.5 6.5 2.5"></path>
+        <path d="M18 3l.9 2.6L21.5 6.5l-2.6.9L18 10l-.9-2.6-2.6-.9 2.6-.9L18 3z" fill="#fff8c5" stroke="#fff8c5" stroke-width="1"></path>
+      </svg>
+    </div>
     <div id="spinner" class="spinner"></div>
-    <h1 id="title">Starting Pgweb</h1>
-    <p id="subtitle">Launching local PostgreSQL browser backend...</p>
+    <h1 id="title">Starting Database Management AI</h1>
+    <p id="subtitle">Launching local PostgreSQL engine &amp; AI studio...</p>
 
     <div id="errorBox" class="error-box">
       <div id="errorMessage" class="error-message"></div>
@@ -150,14 +158,14 @@
 
     function showLoading(message) {
       spinner.style.display = 'block';
-      title.textContent = 'Starting Pgweb';
-      subtitle.textContent = message || 'Launching local PostgreSQL browser backend...';
+      title.textContent = 'Starting Database Management AI';
+      subtitle.textContent = message || 'Launching local PostgreSQL engine & AI studio...';
       errorBox.classList.remove('visible');
     }
 
     function showError(message, logs) {
       spinner.style.display = 'none';
-      title.textContent = 'Unable to Start Pgweb';
+      title.textContent = 'Unable to Start Database Management AI';
       subtitle.textContent = 'The local Pgweb backend could not be started.';
       errorMessage.textContent = message || 'Unknown startup error.';
       errorLogs.textContent = logs || 'No backend logs available.';

@@ -1,14 +1,16 @@
 <!DOCTYPE html>
 <html lang="en" xml:lang="en" xmlns="http://www.w3.org/1999/xhtml">
 <head>
-  <title>pgweb</title>
+  <title>Database Management AI</title>
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta http-equiv="Content-Language" content="en">
   <link rel="stylesheet" href="static/css/bootstrap.css"></link>
   <link rel="stylesheet" href="static/css/font-awesome.css"></link>
   <link rel="stylesheet" href="static/css/app.css"></link>
-  <link rel="icon" type="image/x-icon" href="static/img/icon.ico" />
+  <link rel="stylesheet" href="static/css/ai-studio.css"></link>
+  <link rel="icon" type="image/png" href="static/img/icon.png" />
+  <link rel="shortcut icon" type="image/x-icon" href="static/img/icon.ico" />
   <script type="text/javascript" src="static/js/jquery.js"></script>
   <script type="text/javascript" src="static/js/ace.js"></script>
   <script type="text/javascript" src="static/js/ace-pgsql.js"></script>
@@ -17,26 +19,46 @@
   <script type="text/javascript" src="static/js/bootstrap-dropdown.js"></script>
   <script type="text/javascript" src="static/js/utils.js"></script>
   <script type="text/javascript" src="static/js/bootstrap3-typeahead.min.js"></script>
+  <script type="text/javascript" src="static/js/sql-intellisense.js"></script>
   <script type="text/javascript" src="static/js/app.js"></script>
+  <script type="text/javascript" src="static/js/ai-studio.js"></script>
+  <script type="text/javascript" src="static/js/db-blueprints.js"></script>
+  <script type="text/javascript" src="static/js/system-designer.js"></script>
+  <script type="text/javascript" src="static/js/studio-views.js"></script>
   <script type="text/javascript" src="static/js/base64.js"></script>
 </head>
 <body>
   <div id="main">
     <div id="nav">
+      <div class="nav-sidebar-controls">
+        <button type="button" id="toggle_left_sidebar" class="nav-sidebar-toggle" title="Thu gọn / Mở rộng Sidebar (Cmd/Ctrl+B)" aria-label="Toggle Sidebar">
+          <svg class="ui-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+        <button type="button" id="collapsed_db_pill" class="nav-collapsed-db" title="Bấm để mở lại Sidebar">
+          <svg class="ui-ico" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+          <span id="collapsed_db_name">postgres</span>
+        </button>
+      </div>
       <ul>
-        <li id="table_content">Rows</li>
-        <li id="table_structure">Structure</li>
-        <li id="table_indexes">Indexes</li>
-        <li id="table_constraints">Constraints</li>
-        <li id="table_query" class="selected">Query</li>
-        <li id="table_history">History</li>
-        <li id="table_activity">Activity</li>
-        <li id="table_connection">Connection</li>
+        <li id="table_content"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg> Rows</li>
+        <li id="table_structure"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h14"/></svg> Structure</li>
+        <li id="table_indexes"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg> Indexes</li>
+        <li id="table_constraints"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Constraints</li>
+        <li id="table_query" class="selected"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg> Query</li>
+        <li id="table_history"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg> History</li>
+        <li id="table_activity"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> Activity</li>
+        <li id="table_connection"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.09H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Connection</li>
+        <li id="table_schema"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg> Schema</li>
+        <li id="table_diagram"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="2" y="3" width="8" height="6" rx="1.5"/><rect x="14" y="15" width="8" height="6" rx="1.5"/><path d="M10 6h4a2 2 0 0 1 2 2v7"/></svg> Diagram</li>
+        <li id="table_system"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="2" y="3" width="6" height="6" rx="1.5"/><rect x="16" y="3" width="6" height="6" rx="1.5"/><rect x="9" y="15" width="6" height="6" rx="1.5"/><path d="M8 6h8M5 9v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M12 14v1"/></svg> System</li>
+        <li id="table_apis"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 16l4-4-4-4"/><path d="M6 8l-4 4 4 4"/><path d="M14.5 4l-5 16"/></svg> APIs</li>
+        <li id="table_design"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9.5" cy="9.5" r="1"/><circle cx="14.5" cy="9.5" r="1"/><circle cx="9.5" cy="14.5" r="1"/><path d="M16 14.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"/></svg> Design</li>
       </ul>
 
       <div class="connection-actions">
-        <a href="#" id="edit_connection" class="btn btn-default btn-sm"><i class="fa fa-database"></i> Connect</a>
-        <a href="#" id="close_connection" class="btn btn-default btn-sm">Disconnect</a>
+        <a href="#" id="toggle_ai_sidebar" class="btn btn-sm ai-nav-btn" title="Toggle Database Management AI (Cmd/Ctrl+Shift+A)"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 3l.7 1.8L21.5 5.5l-1.8.7L19 8l-.7-1.8L16.5 5.5l1.8-.7L19 3z"/></svg> AI Assistant</a>
+        <a href="#" id="edit_connection" class="btn btn-default btn-sm"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 2v6M8 6v4a4 4 0 0 0 8 0V6"/><path d="M12 14v8"/><path d="M6 6h12"/></svg> Connect</a>
+        <a href="#" id="close_connection" class="btn btn-default btn-sm"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> Disconnect</a>
       </div>
     </div>
     <div id="sidebar">
@@ -45,7 +67,16 @@
           <i class="fa fa-database"></i> <span class="current-database-name" id="current_database"></span>
           <input class="typeahead" id="database_search" type="text" placeholder="Search database" autocomplete="off" />
           <span class="refresh" id="refresh_tables" title="Refresh tables list"><i class="fa fa-refresh"></i></span>
+          <button type="button" id="sidebar_collapse_btn" class="sidebar-collapse-btn" title="Thu gọn Sidebar (Cmd/Ctrl+B)" aria-label="Collapse Sidebar">
+            <svg class="ui-ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
         </div>
+      </div>
+      <div id="sidebar_db_switcher" class="sidebar-db-switcher">
+        <label for="sidebar_db_select" title="Databases on server">DB</label>
+        <select id="sidebar_db_select" class="form-control input-sm" title="Switch database"></select>
+        <button type="button" id="sidebar_create_db" class="sidebar-db-btn" title="Create New Database"><svg class="ui-ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+        <button type="button" id="sidebar_refresh_dbs" class="sidebar-db-refresh" title="Reload databases list"><i class="fa fa-refresh"></i></button>
       </div>
       <div class="objects-search">
         <div class="wrap">
@@ -70,17 +101,50 @@
           </div>
         </div>
       </div>
+      <div class="sidebar-apis-footer">
+        <div class="sidebar-studio-dock">
+          <button type="button" id="dock_schema_btn" class="sidebar-dock-btn" title="DB Schema Studio & Visual Table Designer">
+            <svg class="ui-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span>Schema</span>
+          </button>
+          <button type="button" id="dock_diagram_btn" class="sidebar-dock-btn" title="Interactive ER Diagram & System Architecture">
+            <svg class="ui-ico" viewBox="0 0 24 24"><rect x="2" y="3" width="8" height="6" rx="1.5"/><rect x="14" y="15" width="8" height="6" rx="1.5"/><path d="M10 6h4a2 2 0 0 1 2 2v7"/></svg>
+            <span>Diagram</span>
+          </button>
+          <button type="button" id="sidebar_apis_nav" class="sidebar-dock-btn" title="Xem và test tất cả REST API của PostgreSQL Localhost">
+            <svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 16l4-4-4-4"/><path d="M6 8l-4 4 4 4"/><path d="M14.5 4l-5 16"/></svg>
+            <span>APIs</span>
+            <span class="sidebar-apis-badge" id="sidebar_apis_count">REST</span>
+          </button>
+          <button type="button" id="dock_design_btn" class="sidebar-dock-btn" title="Built-in Design System, Color Tokens & Theme Customizer">
+            <svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9.5" cy="9.5" r="1"/><circle cx="14.5" cy="9.5" r="1"/><circle cx="9.5" cy="14.5" r="1"/><path d="M16 14.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"/></svg>
+            <span>Design</span>
+          </button>
+        </div>
+      </div>
     </div>
     <div id="body">
       <div id="input">
+        <div id="ai_inline_bar" class="ai-inline-bar">
+          <span class="ai-inline-icon"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z"/></svg></span>
+          <div class="ai-inline-input-wrap">
+            <input type="text" id="ai_inline_input" class="ai-inline-input" placeholder='Hỏi AI viết SQL ngay tại đây... (vd: "Top 10 bản ghi mới nhất", "Tìm bản ghi trùng lặp", "Thống kê theo ngày")' autocomplete="off" />
+            <div id="ai_inline_suggest" class="ai-inline-suggest"></div>
+          </div>
+          <button type="button" id="ai_inline_ask_btn" class="ai-inline-btn"><svg class="ui-ico" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> Hỏi AI</button>
+        </div>
         <div class="input-wrapper">
           <div id="custom_query"></div>
         </div>
+        <div id="sql_suggest_bar" class="sql-suggest-bar">
+          <span class="sql-suggest-label"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.3 1.2 2.3h5.6c.2-1 .5-1.7 1.2-2.3A7 7 0 0 0 12 2z"/></svg> Gợi ý SQL:</span>
+          <div id="sql_suggest_chips" class="sql-suggest-chips"></div>
+        </div>
         <div class="actions">
-          <input type="button" id="run" value="Run Query" class="btn btn-sm btn-primary" />
+          <button type="button" id="run" class="btn btn-sm btn-primary"><svg class="ui-ico" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3" fill="currentColor" stroke="none"/></svg> Run</button>
           <div id="explain-dropdown" class="btn-group left">
             <button id="explain-dropdown-toggle" type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown">
-              Explain Query <span class="caret"></span>
+              <svg class="ui-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Explain <span class="caret"></span>
             </button>
             <ul class="dropdown-menu" role="menu">
               <li><a href="#" id="explain">Explain Query</a></li>
@@ -94,6 +158,10 @@
             <ul class="dropdown-menu" role="menu">
             </ul>
           </div>
+          <button type="button" id="ai_suggest_btn" class="btn btn-sm btn-ai" title="AI Auto-Suggest SQL (Cmd/Ctrl+K)"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg> Suggest</button>
+          <button type="button" id="ai_snippets_btn" class="btn btn-sm btn-ai-subtle" title="Thư viện SQL hay dùng (Cmd/Ctrl+Shift+S)"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg> Snippets</button>
+          <button type="button" id="ai_format_btn" class="btn btn-sm btn-ai-subtle" title="Format SQL (Cmd/Ctrl+Shift+F)"><svg class="ui-ico" viewBox="0 0 24 24"><line x1="21" y1="6" x2="3" y2="6"/><line x1="15" y1="12" x2="3" y2="12"/><line x1="17" y1="18" x2="3" y2="18"/></svg> Format</button>
+          <button type="button" id="ai_optimize_btn" class="btn btn-sm btn-ai-subtle" title="AI phân tích & tối ưu query"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg> Optimize</button>
           <div id="query_progress">Please wait, query is executing...</div>
           <div class="pull-right">
             <span id="result-rows-count"></span>
@@ -111,6 +179,292 @@
             <tbody id="results_body"></tbody>
           </table>
           <div id="results_view"></div>
+          <div id="apis_panel" class="apis-panel">
+            <div class="apis-header-card">
+              <div class="apis-header-top">
+                <div>
+                  <h3><svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 16l4-4-4-4"/><path d="M6 8l-4 4 4 4"/><path d="M14.5 4l-5 16"/></svg> PostgreSQL Localhost APIs</h3>
+                  <div class="apis-subtitle" id="apis_meta_summary">Đang tải danh sách API...</div>
+                </div>
+                <div class="apis-base-actions">
+                  <code id="apis_base_url" class="apis-base-url">http://127.0.0.1:8081</code>
+                  <button type="button" id="apis_copy_base" class="btn btn-xs btn-default"><i class="fa fa-copy"></i> Copy Base URL</button>
+                  <button type="button" id="apis_refresh_btn" class="btn btn-xs btn-primary"><i class="fa fa-refresh"></i> Refresh</button>
+                </div>
+              </div>
+              <div class="apis-toolbar">
+                <input type="text" id="apis_search_input" class="apis-search-input" placeholder="Tìm endpoint (vd: localhost, databases, tables, query, schema_context)..." autocomplete="off" />
+                <div class="apis-cat-tabs">
+                  <button type="button" class="apis-cat-tab active" data-cat="All">Tất cả</button>
+                  <button type="button" class="apis-cat-tab" data-cat="Localhost">Localhost</button>
+                  <button type="button" class="apis-cat-tab" data-cat="Databases">Databases</button>
+                  <button type="button" class="apis-cat-tab" data-cat="Tables">Tables</button>
+                  <button type="button" class="apis-cat-tab" data-cat="Query">Query</button>
+                  <button type="button" class="apis-cat-tab" data-cat="LiveTables">Live Tables API</button>
+                </div>
+              </div>
+            </div>
+            <div id="apis_list" class="apis-list"></div>
+          </div>
+
+          <div id="schema_panel" class="studio-panel">
+            <div class="apis-header-card">
+              <div class="apis-header-top">
+                <div>
+                  <h3><svg class="ui-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg> DB Schema Studio &amp; Mẫu DB Chuẩn</h3>
+                  <div class="apis-subtitle">Khám phá cấu trúc database hiện tại, tạo bảng trực quan hoặc chọn ngay bộ thiết kế DB chuẩn Production (Game, Web, SaaS, Fintech, Booking).</div>
+                </div>
+                <div class="apis-base-actions">
+                  <button type="button" id="schema_new_table_btn" class="btn btn-xs btn-primary"><i class="fa fa-plus"></i> Visual Table Designer</button>
+                  <button type="button" id="schema_export_ddl_btn" class="btn btn-xs btn-default"><i class="fa fa-copy"></i> Copy Full DDL</button>
+                  <button type="button" id="schema_refresh_btn" class="btn btn-xs btn-default"><i class="fa fa-refresh"></i> Refresh</button>
+                </div>
+              </div>
+              <div class="schema-view-tabs">
+                <button type="button" class="schema-view-tab active" data-view="live"><i class="fa fa-database"></i> Live Database Schema</button>
+                <button type="button" class="schema-view-tab" data-view="blueprints"><i class="fa fa-cubes"></i> Mẫu DB Chuẩn (Game, Web, SaaS...)</button>
+              </div>
+            </div>
+
+            <div id="schema_live_section">
+              <div class="schema-stats-row">
+                <div class="schema-stat-box"><strong id="schema_stat_tables">0</strong><span>Tables</span></div>
+                <div class="schema-stat-box"><strong id="schema_stat_columns">0</strong><span>Columns</span></div>
+                <div class="schema-stat-box"><strong id="schema_stat_fks">0</strong><span>Foreign Keys</span></div>
+                <div class="schema-stat-box"><strong id="schema_stat_indexes">0</strong><span>Indexes</span></div>
+                <div class="schema-stat-box"><strong id="schema_stat_rows">0</strong><span>Est. Rows</span></div>
+              </div>
+              <div class="apis-toolbar" style="margin-bottom:12px;">
+                <input type="text" id="schema_search_input" class="apis-search-input" placeholder="Tìm tên bảng, cột hoặc kiểu dữ liệu (vd: users, uuid, timestamptz)..." autocomplete="off" />
+                <div id="schema_filter_tabs" class="apis-cat-tabs"></div>
+              </div>
+              <div id="schema_cards_grid" class="schema-cards-grid"></div>
+            </div>
+
+            <div id="schema_blueprints_section" style="display:none;">
+              <div class="apis-toolbar" style="margin-bottom:12px;">
+                <input type="text" id="blueprints_search_input" class="apis-search-input" placeholder="Tìm mẫu DB chuẩn (vd: game, ecommerce, saas, blog, fintech, booking, chat, ai)..." autocomplete="off" />
+                <div id="blueprints_cat_tabs" class="apis-cat-tabs"></div>
+                <button type="button" id="blueprints_provision_all_btn" class="btn btn-xs btn-primary" title="Tạo sẵn toàn bộ 8 database mẫu + dữ liệu trên PostgreSQL đang kết nối"><i class="fa fa-magic"></i> Tạo sẵn tất cả 8 DB mẫu</button>
+              </div>
+              <div id="blueprints_provision_status" class="ai-settings-status" style="margin-bottom:8px;"></div>
+              <div id="blueprints_cards_grid" class="blueprints-cards-grid"></div>
+            </div>
+          </div>
+
+          <div id="diagram_panel" class="studio-panel">
+            <div class="apis-header-card">
+              <div class="apis-header-top">
+                <div>
+                  <h3><svg class="ui-ico" viewBox="0 0 24 24"><rect x="2" y="3" width="8" height="6" rx="1.5"/><rect x="14" y="15" width="8" height="6" rx="1.5"/><path d="M10 6h4a2 2 0 0 1 2 2v7"/></svg> Diagram &amp; System Design Studio</h3>
+                  <div class="apis-subtitle">Vẽ kiến trúc hệ thống (System Design kéo-thả, nối dây, xuất SVG/PNG/Mermaid) &amp; Sơ đồ ER Diagram trực tiếp từ PostgreSQL.</div>
+                </div>
+                <div class="apis-base-actions">
+                  <div class="btn-group btn-group-xs diagram-mode-group">
+                    <button type="button" class="btn btn-default diagram-mode-btn active" data-mode="erd"><i class="fa fa-sitemap"></i> ER Diagram</button>
+                    <button type="button" class="btn btn-default diagram-mode-btn" data-mode="system"><i class="fa fa-object-group"></i> Vẽ System Design</button>
+                    <button type="button" class="btn btn-default diagram-mode-btn" data-mode="architecture"><i class="fa fa-server"></i> Live Stack</button>
+                  </div>
+                  <div id="diagram_erd_controls" class="diagram-erd-controls">
+                    <select id="diagram_source_select" class="form-control input-sm diagram-source-select" title="Chọn nguồn sơ đồ: Live DB hoặc Mẫu thiết kế chuẩn"></select>
+                    <div class="diagram-zoom-group">
+                      <button type="button" id="diagram_zoom_out" class="btn btn-xs btn-default" title="Zoom Out">&minus;</button>
+                      <span id="diagram_zoom_label" class="diagram-zoom-label">100%</span>
+                      <button type="button" id="diagram_zoom_in" class="btn btn-xs btn-default" title="Zoom In">+</button>
+                    </div>
+                    <button type="button" id="diagram_auto_layout" class="btn btn-xs btn-default"><i class="fa fa-th-large"></i> Auto Layout</button>
+                    <button type="button" id="diagram_copy_mermaid" class="btn btn-xs btn-default"><i class="fa fa-code"></i> Copy Mermaid</button>
+                    <button type="button" id="diagram_export_svg" class="btn btn-xs btn-primary"><i class="fa fa-download"></i> Export SVG</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="diagram_preview_banner" class="diagram-preview-banner" style="display:none;">
+              <div class="diagram-preview-text">
+                <span class="schema-badge">Blueprint Preview</span>
+                <strong id="diagram_preview_name"></strong>
+                <span>— Kéo thả bảng tự do để xem quan hệ (chưa thay đổi DB thật).</span>
+              </div>
+              <div class="diagram-preview-actions">
+                <button type="button" id="diagram_preview_apply" class="btn btn-xs btn-primary"><i class="fa fa-bolt"></i> Chi tiết &amp; Apply vào DB</button>
+                <button type="button" id="diagram_preview_back_live" class="btn btn-xs btn-default">Quay lại Live DB</button>
+              </div>
+            </div>
+            <div id="diagram_erd_viewport" class="diagram-erd-viewport">
+              <div id="erd_canvas_stage" class="erd-canvas-stage">
+                <svg id="erd_edges_svg" class="erd-edges-svg"></svg>
+                <div id="erd_nodes_layer" class="erd-nodes-layer"></div>
+              </div>
+            </div>
+
+            <div id="system_designer_view" class="system-designer-view" style="display: none;">
+              <div class="sys-toolbar">
+                <div class="sys-toolbar-left">
+                  <button type="button" id="sys_open_templates_btn" class="btn btn-xs btn-primary" title="Mở thư viện 10 mẫu System Design chuẩn"><i class="fa fa-th-large"></i> Thư viện Mẫu (10)</button>
+                  <select id="sys_template_select" class="form-control input-sm diagram-source-select" title="Chọn nhanh mẫu kiến trúc hệ thống"></select>
+                  <button type="button" id="sys_connect_mode_btn" class="btn btn-xs btn-default" title="Bật chế độ nối dây giữa 2 khối"><i class="fa fa-link"></i> Nối dây</button>
+                  <button type="button" id="sys_auto_layout_btn" class="btn btn-xs btn-default" title="Tự sắp xếp theo tầng kiến trúc"><i class="fa fa-magic"></i> Auto-Align</button>
+                  <button type="button" id="sys_undo_btn" class="btn btn-xs btn-default" title="Hoàn tác"><i class="fa fa-undo"></i> Undo</button>
+                  <button type="button" id="sys_clear_btn" class="btn btn-xs btn-default" title="Xóa trắng canvas"><i class="fa fa-trash-o"></i> Clear</button>
+                </div>
+                <div class="sys-toolbar-right">
+                  <div class="diagram-zoom-group">
+                    <button type="button" id="sys_zoom_out" class="btn btn-xs btn-default">&minus;</button>
+                    <span id="sys_zoom_label" class="diagram-zoom-label">100%</span>
+                    <button type="button" id="sys_zoom_in" class="btn btn-xs btn-default">+</button>
+                  </div>
+                  <button type="button" id="sys_copy_mermaid_btn" class="btn btn-xs btn-default"><i class="fa fa-code"></i> Mermaid</button>
+                  <button type="button" id="sys_import_json_btn" class="btn btn-xs btn-default" title="Import file .json"><i class="fa fa-upload"></i> JSON</button>
+                  <button type="button" id="sys_export_json_btn" class="btn btn-xs btn-default" title="Lưu file .json"><i class="fa fa-floppy-o"></i> Save</button>
+                  <button type="button" id="sys_export_svg_btn" class="btn btn-xs btn-default"><i class="fa fa-download"></i> SVG</button>
+                  <button type="button" id="sys_export_png_btn" class="btn btn-xs btn-primary"><i class="fa fa-image"></i> PNG</button>
+                  <input type="file" id="sys_import_file_input" accept="application/json,.json" style="display:none;" />
+                </div>
+              </div>
+
+              <div id="sys_inspector_bar" class="sys-inspector-bar"></div>
+
+              <div class="sys-workspace">
+                <div class="sys-palette">
+                  <div class="sys-palette-head">Thành phần hệ thống <small>(Bấm để thêm)</small></div>
+                  <div id="sys_palette_list" class="sys-palette-list"></div>
+                </div>
+                <div id="sys_canvas_viewport" class="sys-canvas-viewport">
+                  <div id="sys_canvas_stage" class="sys-canvas-stage">
+                    <svg id="sys_edges_svg" class="sys-edges-svg"></svg>
+                    <div id="sys_nodes_layer" class="sys-nodes-layer"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="diagram_arch_view" class="diagram-arch-view" style="display: none;"></div>
+          </div>
+
+          <div id="design_system_panel" class="studio-panel">
+            <div class="apis-header-card">
+              <div class="apis-header-top">
+                <div>
+                  <h3><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9.5" cy="9.5" r="1"/><circle cx="14.5" cy="9.5" r="1"/><circle cx="9.5" cy="14.5" r="1"/><path d="M16 14.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"/></svg> Built-in Design System</h3>
+                  <div class="apis-subtitle">Hệ thống màu sắc Cobalt Blue, CSS Tokens, Typography, Component Library, SVG Icons &amp; Đổi màu chủ đạo trực tiếp.</div>
+                </div>
+                <div class="apis-base-actions">
+                  <button type="button" id="ds_open_system_designer" class="btn btn-xs btn-primary"><i class="fa fa-object-group"></i> Mở Vẽ System Design</button>
+                  <button type="button" id="ds_copy_css_tokens" class="btn btn-xs btn-default"><i class="fa fa-copy"></i> Copy :root CSS</button>
+                  <button type="button" id="ds_reset_theme" class="btn btn-xs btn-default"><i class="fa fa-undo"></i> Reset #008ddd</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ds-section">
+              <div class="ds-section-head">
+                <h4>1. UI Design System Templates (6 Bộ Giao Diện Sẵn)</h4>
+                <span>Chọn 1 bộ thiết kế giao diện chuẩn để áp dụng màu sắc, bo góc &amp; surface cho toàn bộ ứng dụng</span>
+              </div>
+              <div id="ds_ui_templates_grid" class="ds-ui-templates-grid"></div>
+              <div class="ds-theme-bar" style="margin-top:12px;padding-top:10px;border-top:1px solid #edf4fa;">
+                <div id="ds_theme_presets" class="ds-theme-presets"></div>
+                <label class="ds-custom-picker">
+                  <span>Custom Accent:</span>
+                  <input type="color" id="ds_custom_color" value="#008ddd" />
+                </label>
+              </div>
+            </div>
+
+            <div class="ds-section">
+              <div class="ds-section-head">
+                <h4>2. System Design Templates (10 Mẫu Kiến Trúc Hệ Thống Chuẩn)</h4>
+                <span>Chọn mẫu bất kỳ để mở ngay trên Canvas kéo-thả, nối dây &amp; xuất PNG/SVG/Mermaid</span>
+              </div>
+              <div id="ds_sys_templates_quick" class="ds-sys-templates-grid"></div>
+            </div>
+
+            <div class="ds-section">
+              <div class="ds-section-head">
+                <h4>3. Color Tokens</h4>
+                <span>Bấm vào bất kỳ ô màu nào để copy mã Hex</span>
+              </div>
+              <div id="ds_color_tokens" class="ds-token-grid"></div>
+            </div>
+
+            <div class="ds-section">
+              <div class="ds-section-head">
+                <h4>4. Typography &amp; Spacing Scale</h4>
+                <span>System UI + JetBrains/SF Mono</span>
+              </div>
+              <div class="ds-two-col">
+                <div class="ds-card">
+                  <div class="ds-type-row"><span class="ds-type-meta">H1 · 20px/700</span><strong style="font-size:20px;">Database Management AI</strong></div>
+                  <div class="ds-type-row"><span class="ds-type-meta">H3 · 16px/700</span><strong style="font-size:16px;">PostgreSQL Schema &amp; ERD</strong></div>
+                  <div class="ds-type-row"><span class="ds-type-meta">Body · 13px/400</span><span style="font-size:13px;">Smart PostgreSQL Studio &amp; AI SQL Copilot</span></div>
+                  <div class="ds-type-row"><span class="ds-type-meta">Mono · 12px/500</span><code style="font-family:var(--font-mono);font-size:12px;">SELECT id, email FROM users LIMIT 20;</code></div>
+                </div>
+                <div class="ds-card">
+                  <div class="ds-radius-row">
+                    <div class="ds-radius-box" style="border-radius:6px;">sm · 6px</div>
+                    <div class="ds-radius-box" style="border-radius:10px;">md · 10px</div>
+                    <div class="ds-radius-box" style="border-radius:16px;">lg · 16px</div>
+                    <div class="ds-radius-box" style="border-radius:999px;">pill</div>
+                  </div>
+                  <div class="ds-space-row">
+                    <div><span class="ds-space-bar" style="width:8px;"></span> 4px</div>
+                    <div><span class="ds-space-bar" style="width:16px;"></span> 8px</div>
+                    <div><span class="ds-space-bar" style="width:24px;"></span> 12px</div>
+                    <div><span class="ds-space-bar" style="width:32px;"></span> 16px</div>
+                    <div><span class="ds-space-bar" style="width:48px;"></span> 24px</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="ds-section">
+              <div class="ds-section-head">
+                <h4>5. UI Components Showcase</h4>
+                <span>Buttons, Badges, Status Pills, Inputs &amp; SQL Surface</span>
+              </div>
+              <div class="ds-components-grid">
+                <div class="ds-card">
+                  <div class="ds-sublabel">Buttons &amp; Actions</div>
+                  <div class="ds-inline-demo">
+                    <button type="button" class="btn btn-sm btn-primary">Primary Action</button>
+                    <button type="button" class="btn btn-sm btn-default">Secondary</button>
+                    <button type="button" class="ds-soft-btn">Soft Brand</button>
+                    <span class="api-method get">GET</span>
+                    <span class="api-method post">POST</span>
+                  </div>
+                </div>
+                <div class="ds-card">
+                  <div class="ds-sublabel">Schema Badges &amp; Status</div>
+                  <div class="ds-inline-demo">
+                    <span class="col-tag pk">PK</span>
+                    <span class="col-tag fk">FK</span>
+                    <span class="schema-badge">public</span>
+                    <span class="schema-rows-pill">~1,240 rows</span>
+                    <span class="ds-status-dot ok">Online</span>
+                    <span class="ds-status-dot warn">Auth</span>
+                  </div>
+                </div>
+                <div class="ds-card">
+                  <div class="ds-sublabel">Form Input &amp; Focus Ring</div>
+                  <input type="text" class="apis-search-input" style="width:100%;" value="postgres://postgres@localhost:5432/postgres" readonly />
+                </div>
+                <div class="ds-card ds-code-sample">
+                  <div class="ds-sublabel" style="color:#9cc9ec;">Dark SQL Code Surface</div>
+                  <pre>SELECT u.email, COUNT(o.id) AS orders
+FROM users u LEFT JOIN orders o ON o.user_id = u.id
+GROUP BY u.email ORDER BY orders DESC;</pre>
+                </div>
+              </div>
+            </div>
+
+            <div class="ds-section">
+              <div class="ds-section-head">
+                <h4>6. Custom Inline SVG Icon Library</h4>
+                <span>Bấm vào bất kỳ icon nào để copy mã SVG</span>
+              </div>
+              <div id="ds_icon_gallery" class="ds-icon-grid"></div>
+            </div>
+          </div>
         </div>
       </div>
       <div id="pagination">
@@ -160,7 +514,16 @@
   <div id="connection_window">
     <div class="connection-settings">
       <div class="header">
-        <h1>pgweb</h1>
+        <div class="brand-logo-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="28" height="28">
+            <ellipse cx="10" cy="5.5" rx="6.5" ry="2.5"></ellipse>
+            <path d="M3.5 5.5v11.5c0 1.4 2.9 2.5 6.5 2.5 1.1 0 2.1-.1 3-.3"></path>
+            <path d="M3.5 11.2c0 1.4 2.9 2.5 6.5 2.5"></path>
+            <path d="M18.5 3.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" fill="#fff8c5" stroke="#fff8c5" stroke-width="1"></path>
+          </svg>
+        </div>
+        <h1>Database Management AI</h1>
+        <div class="brand-subtitle">Smart PostgreSQL Studio &amp; AI SQL Copilot</div>
         <div class="version"></div>
         <div class="update alert alert-warning"></div>
       </div>
@@ -168,9 +531,9 @@
       <form role="form" class="form-horizontal" id="connection_form">
         <div class="text-center">
           <div class="btn-group btn-group-sm connection-group-switch">
-            <button type="button" data="scheme" class="btn btn-default" id="connection_scheme">Scheme</button>
-            <button type="button" data="standard" class="btn btn-default active" id="connection_standard">Standard</button>
-            <button type="button" data="ssh" class="btn btn-default" id="connection_ssh">SSH</button>
+            <button type="button" data="scheme" class="btn btn-default" id="connection_scheme"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Scheme</button>
+            <button type="button" data="standard" class="btn btn-default active" id="connection_standard"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg> Standard</button>
+            <button type="button" data="ssh" class="btn btn-default" id="connection_ssh"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> SSH</button>
           </div>
         </div>
 
@@ -180,7 +543,11 @@
           <div class="form-group">
             <div class="col-sm-12">
               <label>Enter server URL scheme</label>
-              <input type="text" class="form-control" id="connection_url" name="url" autocomplete="off">
+              <div class="input-combo-wrap" data-combo="url">
+                <input type="text" class="form-control" id="connection_url" name="url" autocomplete="off" placeholder="postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable">
+                <button type="button" class="input-combo-toggle" tabindex="-1" aria-label="Show URL options"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+                <div class="input-combo-menu"></div>
+              </div>
               <p class="help-block">
                 URL format: postgres://user:password@host:port/db?sslmode=mode<br/>
                 Read more on PostgreSQL <a href="https://www.postgresql.org/docs/current/static/libpq-connect.html#LIBPQ-CONNSTRING" target="_blank">connection string format</a>.
@@ -199,15 +566,44 @@
         </div>
 
         <div class="connection-standard-group">
+          <div id="localhost_discovery_box" class="localhost-discovery-box">
+            <div class="localhost-discovery-head">
+              <div class="localhost-discovery-title">
+                <span class="dot-live" id="localhost_status_dot"></span>
+                <strong id="localhost_status_title">Đang quét Localhost PostgreSQL...</strong>
+              </div>
+              <div class="localhost-head-actions">
+                <button type="button" id="localhost_create_db_btn" class="localhost-newdb-btn" title="Tạo Database mới trên Localhost">
+                  <svg class="ui-ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> New DB
+                </button>
+                <button type="button" id="refresh_localhost_dbs" class="localhost-refresh-btn" title="Quét lại Localhost & danh sách DB">
+                  <i class="fa fa-refresh"></i>
+                </button>
+              </div>
+            </div>
+            <div id="localhost_instance_row" class="localhost-instance-row" style="display: none;">
+              <select id="localhost_instance_select" class="form-control input-sm"></select>
+            </div>
+            <div id="localhost_db_pills" class="localhost-db-pills"></div>
+          </div>
+
           <div class="form-group">
             <label class="col-sm-3 control-label">Host</label>
             <div class="col-sm-9">
               <div class="row">
                 <div class="col-sm-9 col-xs-9">
-                  <input type="text" id="pg_host" class="form-control" />
+                  <div class="input-combo-wrap" data-combo="host">
+                    <input type="text" id="pg_host" class="form-control" placeholder="localhost" autocomplete="off" />
+                    <button type="button" class="input-combo-toggle" tabindex="-1" aria-label="Choose host"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+                    <div class="input-combo-menu"></div>
+                  </div>
                 </div>
                 <div class="col-sm-3 col-xs-3 no-left-padding">
-                  <input type="text" id="pg_port" class="form-control" placeholder="5432" />
+                  <div class="input-combo-wrap" data-combo="port">
+                    <input type="text" id="pg_port" class="form-control" placeholder="5432" autocomplete="off" />
+                    <button type="button" class="input-combo-toggle" tabindex="-1" aria-label="Choose port"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+                    <div class="input-combo-menu"></div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -216,21 +612,29 @@
           <div class="form-group">
             <label class="col-sm-3 control-label">Username</label>
             <div class="col-sm-9">
-              <input type="text" id="pg_user" class="form-control" />
+              <div class="input-combo-wrap" data-combo="user">
+                <input type="text" id="pg_user" class="form-control" placeholder="postgres" autocomplete="off" />
+                <button type="button" class="input-combo-toggle" tabindex="-1" aria-label="Choose username"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+                <div class="input-combo-menu"></div>
+              </div>
             </div>
           </div>
 
           <div class="form-group">
             <label class="col-sm-3 control-label">Password</label>
             <div class="col-sm-9">
-              <input type="password" id="pg_password" class="form-control" />
+              <input type="password" id="pg_password" class="form-control" placeholder="Optional for local trust auth" />
             </div>
           </div>
 
           <div class="form-group">
             <label class="col-sm-3 control-label">Database</label>
             <div class="col-sm-9">
-              <input type="text" id="pg_db" class="form-control" />
+              <div class="input-combo-wrap" data-combo="db">
+                <input type="text" id="pg_db" class="form-control" placeholder="postgres" autocomplete="off" />
+                <button type="button" class="input-combo-toggle" tabindex="-1" aria-label="Choose database"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+                <div class="input-combo-menu"></div>
+              </div>
             </div>
           </div>
 
@@ -238,8 +642,8 @@
             <label class="col-sm-3 control-label">SSL Mode</label>
             <div class="col-sm-9">
               <select class="form-control" id="connection_ssl">
-                <option value="disable">disable</option>
-                <option value="require" selected="selected">require</option>
+                <option value="disable" selected="selected">disable</option>
+                <option value="require">require</option>
                 <option value="verify-full">verify-full</option>
               </select>
             </div>
@@ -285,10 +689,21 @@
         </div>
 
         <div id="connection_error" class="alert alert-danger"></div>
+        <div id="auto_connect_hint" class="auto-connect-hint"></div>
+
+        <div class="form-group auto-connect-row">
+          <div class="col-sm-12">
+            <label class="auto-connect-checkbox">
+              <input type="checkbox" id="auto_connect_startup" checked="checked" />
+              <span>Auto-connect to localhost on startup</span>
+            </label>
+          </div>
+        </div>
 
         <div class="form-group">
           <div class="col-sm-12">
-            <button type="submit" class="btn btn-block btn-primary open-connection">Connect</button>
+            <button type="submit" class="btn btn-block btn-primary open-connection"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 2v6M8 6v4a4 4 0 0 0 8 0V6"/><path d="M12 14v8"/><path d="M6 6h12"/></svg> Connect</button>
+            <button type="button" id="auto_connect_localhost" class="btn btn-block btn-localhost-auto"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg> Auto Connect Localhost</button>
             <button type="button" id="close_connection_window" class="btn btn-block btn-default">Cancel</button>
           </div>
         </div>
@@ -347,6 +762,317 @@
       <li><a href="#" data-action="filter_by_value">Filter Rows By Value</a></li>
     </ul>
   </div>
+  <div id="ai_snippets_modal" class="ai-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="ai-modal">
+      <div class="ai-modal-header">
+        <h3><i class="fa fa-book"></i> Thư viện SQL hay dùng (Auto-fill theo bảng đang chọn)</h3>
+        <button type="button" id="ai_snippets_close" class="ai-modal-close">&times;</button>
+      </div>
+      <div class="ai-modal-body">
+        <div class="ai-snippets-toolbar">
+          <input type="text" id="ai_snippets_search" class="ai-snippets-search" placeholder="Tìm snippet (vd: join, dup, upsert, jsonb, slow, locks, index, cte)..." />
+          <div class="ai-snippet-tabs">
+            <button type="button" class="ai-snippet-tab active" data-category="All">Tất cả</button>
+            <button type="button" class="ai-snippet-tab" data-category="Daily">Daily</button>
+            <button type="button" class="ai-snippet-tab" data-category="Analytics">Analytics</button>
+            <button type="button" class="ai-snippet-tab" data-category="Writes & JSONB">Writes &amp; JSONB</button>
+            <button type="button" class="ai-snippet-tab" data-category="DBA & Perf">DBA &amp; Perf</button>
+          </div>
+        </div>
+        <div id="ai_snippet_grid" class="ai-snippet-grid"></div>
+      </div>
+      <div class="ai-modal-footer">
+        <span style="font-size: 11.5px; color: #7a6e8b;">Mẹo: Trong SQL Editor có thể gõ trực tiếp trigger (vd: <code>dup</code>, <code>cte</code>, <code>upsert</code>, <code>size</code>, <code>locks</code>) rồi nhấn Tab/Enter.</span>
+        <button type="button" id="ai_snippets_done" class="btn btn-sm btn-default">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="ai_settings_modal" class="ai-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="ai-modal settings-modal">
+      <div class="ai-modal-header">
+        <h3><i class="fa fa-cog"></i> Cấu hình AI Provider</h3>
+        <button type="button" id="ai_settings_close" class="ai-modal-close">&times;</button>
+      </div>
+      <div class="ai-modal-body">
+        <div class="ai-form-group">
+          <label for="ai_cfg_provider">AI Provider</label>
+          <select id="ai_cfg_provider">
+            <option value="gemini">Google Gemini (gemini-2.5-flash)</option>
+            <option value="openai">OpenAI (gpt-4o-mini / gpt-4.1)</option>
+            <option value="anthropic">Anthropic Claude (claude-3-5-sonnet)</option>
+            <option value="ollama">Ollama Local (Miễn phí / Offline, không cần API Key)</option>
+            <option value="custom">Custom OpenAI-Compatible (OpenRouter, DeepSeek, Groq, LM Studio)</option>
+          </select>
+        </div>
+        <div class="ai-form-group">
+          <label for="ai_cfg_model">Model</label>
+          <div class="input-combo-wrap" data-combo="ai-model">
+            <input type="text" id="ai_cfg_model" placeholder="gemini-2.5-flash" autocomplete="off" />
+            <button type="button" class="input-combo-toggle" tabindex="-1" aria-label="Choose AI model"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+            <div class="input-combo-menu"></div>
+          </div>
+        </div>
+        <div class="ai-form-group">
+          <label for="ai_cfg_apikey">API Key</label>
+          <input type="password" id="ai_cfg_apikey" autocomplete="off" placeholder="Nhập API Key (lưu mã hóa cục bộ trên máy)" />
+          <div class="hint">API Key được mã hóa bằng OS Keychain (Electron safeStorage) và không bao giờ gửi sang bên thứ ba ngoài provider bạn chọn.</div>
+        </div>
+        <div class="ai-form-group">
+          <label for="ai_cfg_baseurl">Base URL</label>
+          <input type="text" id="ai_cfg_baseurl" placeholder="https://generativelanguage.googleapis.com/v1beta" />
+        </div>
+        <div class="ai-form-group">
+          <label for="ai_cfg_language">Ngôn ngữ phản hồi AI</label>
+          <select id="ai_cfg_language">
+            <option value="vi">Tiếng Việt</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+        <div id="ai_settings_status" class="ai-settings-status"></div>
+      </div>
+      <div class="ai-modal-footer">
+        <button type="button" id="ai_settings_test" class="btn btn-sm btn-default"><i class="fa fa-plug"></i> Test Connection</button>
+        <div>
+          <button type="button" id="ai_settings_cancel" class="btn btn-sm btn-default">Hủy</button>
+          <button type="button" id="ai_settings_save" class="btn btn-sm btn-primary">Lưu cấu hình</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <aside id="ai_sidebar" aria-label="Database Management AI Assistant">
+    <div class="ai-sidebar-header">
+      <div class="ai-sidebar-title">
+        <span class="ai-brand-icon"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z"/></svg></span>
+        <div class="ai-title-text">
+          <strong>Database Management AI</strong>
+          <span id="ai_provider_badge" class="ai-provider-badge">Offline Smart SQL Mode</span>
+        </div>
+      </div>
+      <div class="ai-sidebar-controls">
+        <button type="button" id="ai_open_settings" class="ai-icon-btn" title="AI Provider Settings"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.09H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+        <button type="button" id="ai_clear_chat" class="ai-icon-btn" title="Clear Chat"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
+        <button type="button" id="ai_close_sidebar" class="ai-icon-btn" title="Hide Sidebar"><svg class="ui-ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+    </div>
+
+    <div class="ai-context-strip">
+      <span id="ai_context_info">Đang sẵn sàng...</span>
+    </div>
+
+    <div class="ai-quick-actions">
+      <button type="button" class="ai-chip" data-mode="optimize" data-prompt="Phân tích và tối ưu câu SQL hiện tại, gợi ý index nếu cần"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg> Tối ưu SQL</button>
+      <button type="button" class="ai-chip" data-mode="explain" data-prompt="Giải thích chi tiết câu SQL hiện tại"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg> Giải thích SQL</button>
+      <button type="button" class="ai-chip" data-mode="generate" data-prompt="Lấy top 20 bản ghi mới nhất từ bảng đang chọn"><svg class="ui-ico" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Top 20 bảng này</button>
+      <button type="button" class="ai-chip" data-mode="generate" data-prompt="Gợi ý câu JOIN dựa trên khóa ngoại của bảng đang chọn"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.6 8.6L15.4 15.4"/><circle cx="18" cy="6" r="3"/><path d="M15.4 8.6L8.6 15.4"/></svg> Auto JOIN FK</button>
+      <button type="button" class="ai-chip" data-mode="generate" data-prompt="Tìm bản ghi trùng lặp trong bảng đang chọn"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Tìm trùng lặp</button>
+      <button type="button" class="ai-chip" data-mode="generate" data-prompt="Kiểm tra top bảng chiếm dung lượng lớn nhất và index chưa dùng"><svg class="ui-ico" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg> Bảng nặng &amp; Index</button>
+    </div>
+
+    <div id="ai_messages" class="ai-messages"></div>
+
+    <div class="ai-composer">
+      <textarea id="ai_prompt_input" placeholder="Hỏi AI bất cứ điều gì về SQL, PostgreSQL, tối ưu query... (Enter để gửi, Shift+Enter xuống dòng)"></textarea>
+      <div class="ai-composer-footer">
+        <span class="ai-composer-hint">⌘K gợi ý SQL · ⌘⇧A mở/đóng Chat</span>
+        <button type="button" id="ai_send_btn" class="ai-send-btn"><svg class="ui-ico" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> Gửi</button>
+      </div>
+    </div>
+  </aside>
+
+  <button type="button" id="ai_floating_btn" class="ai-floating-btn" title="Mở Chat AI (Cmd/Ctrl+Shift+A)">
+    <svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7l.9 2.2 2.1.8-2.1.8L12 13l-.9-2.2-2.1-.8 2.1-.8L12 7z" fill="currentColor" stroke="none"/></svg>
+    <span>Chat AI</span>
+  </button>
+
+  <div id="create_db_modal" class="ai-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="ai-modal settings-modal">
+      <div class="ai-modal-header">
+        <h3><svg class="ui-ico" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg> Create New Database</h3>
+        <button type="button" id="create_db_close" class="ai-modal-close">&times;</button>
+      </div>
+      <form id="create_db_form">
+        <div class="ai-modal-body">
+          <div class="ai-form-group">
+            <label for="create_db_name">Database Name *</label>
+            <input type="text" id="create_db_name" required maxlength="63" placeholder="vd: my_app_db" autocomplete="off" />
+            <div class="hint">Tên database PostgreSQL tối đa 63 ký tự (chữ thường, số, dấu gạch dưới `_`).</div>
+          </div>
+          <div class="ai-form-group">
+            <label for="create_db_encoding">Encoding</label>
+            <select id="create_db_encoding">
+              <option value="UTF8" selected="selected">UTF8 (Khuyên dùng)</option>
+              <option value="SQL_ASCII">SQL_ASCII</option>
+              <option value="LATIN1">LATIN1</option>
+            </select>
+          </div>
+          <div class="ai-form-group">
+            <label for="create_db_template">Template</label>
+            <select id="create_db_template">
+              <option value="">Server Default</option>
+              <option value="template0">template0</option>
+              <option value="template1">template1</option>
+            </select>
+          </div>
+          <div class="ai-form-group">
+            <label for="create_db_owner">Owner (tùy chọn)</label>
+            <input type="text" id="create_db_owner" maxlength="63" placeholder="Mặc định là user đang kết nối" autocomplete="off" />
+          </div>
+          <label class="auto-connect-checkbox" style="margin-top: 4px;">
+            <input type="checkbox" id="create_db_switch" checked="checked" />
+            <span>Chuyển sang dùng database mới ngay sau khi tạo</span>
+          </label>
+          <div id="create_db_status" class="ai-settings-status" style="margin-top: 10px;"></div>
+        </div>
+        <div class="ai-modal-footer">
+          <span id="create_db_target_hint" style="font-size: 11.5px; color: #5b7891;"></span>
+          <div>
+            <button type="button" id="create_db_cancel" class="btn btn-sm btn-default">Hủy</button>
+            <button type="submit" id="create_db_submit" class="btn btn-sm btn-primary">Create Database</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="table_designer_modal" class="ai-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="ai-modal designer-modal">
+      <div class="ai-modal-header">
+        <h3><svg class="ui-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg> Visual Table Designer</h3>
+        <button type="button" id="designer_close" class="ai-modal-close">&times;</button>
+      </div>
+      <div class="ai-modal-body">
+        <div class="designer-meta-row">
+          <div class="ai-form-group" style="flex:2;margin-bottom:0;">
+            <label for="designer_table_name">Table Name *</label>
+            <input type="text" id="designer_table_name" placeholder="vd: customers, invoices, audit_logs" autocomplete="off" />
+          </div>
+          <div class="ai-form-group" style="flex:1;margin-bottom:0;">
+            <label for="designer_schema_name">Schema</label>
+            <input type="text" id="designer_schema_name" value="public" autocomplete="off" />
+          </div>
+        </div>
+        <div class="designer-cols-head">
+          <strong>Columns &amp; Constraints</strong>
+          <button type="button" id="designer_add_col" class="btn btn-xs btn-default"><i class="fa fa-plus"></i> Add Column</button>
+        </div>
+        <div class="designer-table-wrap">
+          <table class="table table-condensed designer-cols-table">
+            <thead>
+              <tr>
+                <th style="width:18%;">Column</th>
+                <th style="width:18%;">Type</th>
+                <th style="width:6%;" class="text-center">PK</th>
+                <th style="width:6%;" class="text-center">NN</th>
+                <th style="width:6%;" class="text-center">UQ</th>
+                <th style="width:18%;">Default</th>
+                <th style="width:22%;">Foreign Key</th>
+                <th style="width:6%;"></th>
+              </tr>
+            </thead>
+            <tbody id="designer_cols_body"></tbody>
+          </table>
+        </div>
+        <div class="designer-preview-box">
+          <div class="designer-preview-label">Live SQL DDL Preview</div>
+          <pre id="designer_ddl_preview"></pre>
+        </div>
+        <div id="designer_status" class="ai-settings-status" style="margin-top:8px;"></div>
+      </div>
+      <div class="ai-modal-footer">
+        <button type="button" id="designer_insert_sql" class="btn btn-sm btn-default"><i class="fa fa-terminal"></i> Open in SQL Editor</button>
+        <div>
+          <button type="button" id="designer_cancel" class="btn btn-sm btn-default">Hủy</button>
+          <button type="button" id="designer_execute_btn" class="btn btn-sm btn-primary"><i class="fa fa-check"></i> Create Table</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="blueprint_detail_modal" class="ai-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="ai-modal designer-modal">
+      <div class="ai-modal-header">
+        <div>
+          <h3 id="bp_modal_title">DB Blueprint</h3>
+          <div id="bp_modal_badge" class="bp-modal-sub"></div>
+        </div>
+        <button type="button" id="bp_modal_close" class="ai-modal-close">&times;</button>
+      </div>
+      <div class="ai-modal-body">
+        <p id="bp_modal_summary" class="bp-modal-summary"></p>
+
+        <div class="bp-modal-section">
+          <div class="bp-modal-label"><i class="fa fa-check-circle"></i> Điểm chuẩn trong thiết kế PostgreSQL</div>
+          <ul id="bp_modal_practices" class="bp-practices-list"></ul>
+        </div>
+
+        <div class="bp-modal-section">
+          <div class="bp-modal-label"><i class="fa fa-table"></i> Danh sách bảng &amp; cột</div>
+          <div id="bp_modal_tables" class="bp-mini-tables-grid"></div>
+        </div>
+
+        <div class="bp-modal-section">
+          <div class="bp-sql-head">
+            <label class="auto-connect-checkbox" style="margin:0;">
+              <input type="checkbox" id="bp_modal_include_seed" checked="checked" />
+              <span>Kèm dữ liệu mẫu (Sample Seed INSERT)</span>
+            </label>
+            <div class="bp-sql-tools">
+              <button type="button" id="bp_modal_preview_erd" class="btn btn-xs btn-default"><i class="fa fa-sitemap"></i> Xem sơ đồ ERD</button>
+              <button type="button" id="bp_modal_copy_mermaid" class="btn btn-xs btn-default"><i class="fa fa-code"></i> Copy Mermaid</button>
+              <button type="button" id="bp_modal_copy_sql" class="btn btn-xs btn-default"><i class="fa fa-copy"></i> Copy SQL</button>
+              <button type="button" id="bp_modal_open_editor" class="btn btn-xs btn-default"><i class="fa fa-terminal"></i> SQL Editor</button>
+            </div>
+          </div>
+          <div class="designer-preview-box">
+            <div class="designer-preview-label">Production PostgreSQL DDL</div>
+            <pre id="bp_modal_ddl_preview"></pre>
+          </div>
+        </div>
+
+        <div class="bp-create-db-box">
+          <div class="bp-create-db-label">Tạo database mới riêng biệt &amp; áp dụng mẫu này ngay:</div>
+          <div class="bp-create-db-row">
+            <input type="text" id="bp_modal_new_db_name" class="form-control input-sm" placeholder="vd: game_server_db" autocomplete="off" />
+            <button type="button" id="bp_modal_create_and_apply" class="btn btn-sm btn-primary"><i class="fa fa-database"></i> Tạo DB mới &amp; Apply</button>
+          </div>
+        </div>
+        <div id="bp_modal_status" class="ai-settings-status" style="margin-top:8px;"></div>
+      </div>
+      <div class="ai-modal-footer">
+        <span style="font-size:11.5px;color:#5b7891;">Dùng <code>CREATE TABLE IF NOT EXISTS</code> an toàn, không xóa bảng cũ.</span>
+        <div>
+          <button type="button" id="bp_modal_cancel" class="btn btn-sm btn-default">Đóng</button>
+          <button type="button" id="bp_modal_apply_current" class="btn btn-sm btn-primary"><i class="fa fa-bolt"></i> Apply vào DB hiện tại</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="sys_templates_modal" class="ai-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="ai-modal designer-modal">
+      <div class="ai-modal-header">
+        <div>
+          <h3><i class="fa fa-th-large"></i> Thư viện Mẫu System Design Chuẩn Production</h3>
+          <div class="bp-modal-sub">10 kiến trúc thực tế (Game, Web, SaaS, Fintech, AI/RAG, Realtime Chat, Video VOD, Social, Ride-Hailing, IoT) + Blank Canvas</div>
+        </div>
+        <button type="button" id="sys_tpl_close" class="ai-modal-close">&times;</button>
+      </div>
+      <div class="ai-modal-body">
+        <div class="apis-toolbar" style="margin-bottom:12px;">
+          <input type="text" id="sys_tpl_search" class="apis-search-input" placeholder="Tìm mẫu kiến trúc (vd: game, ecommerce, chat, video, kafka, redis, pgvector, iot)..." autocomplete="off" />
+          <div id="sys_tpl_cat_tabs" class="apis-cat-tabs"></div>
+        </div>
+        <div id="sys_tpl_cards_grid" class="sys-tpl-cards-grid"></div>
+      </div>
+      <div class="ai-modal-footer">
+        <span style="font-size:11.5px;color:#5b7891;">Sau khi tải mẫu, bạn có thể kéo-thả, thêm/xóa khối, sửa protocol và xuất PNG/SVG/Mermaid.</span>
+        <button type="button" id="sys_tpl_cancel" class="btn btn-sm btn-default">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <div id="error_banner"></div>
 </body>
 </html>

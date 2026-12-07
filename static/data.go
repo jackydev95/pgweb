@@ -18,5 +18,9 @@ func GetFilesystem() http.FileSystem {
 }
 
 func GetHandler() http.Handler {
-	return http.FileServer(GetFilesystem())
+	fs := http.FileServer(GetFilesystem())
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		fs.ServeHTTP(w, r)
+	})
 }
