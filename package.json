@@ -1,0 +1,82 @@
+{
+  "name": "pgweb-desktop",
+  "productName": "Pgweb",
+  "version": "0.17.0",
+  "description": "Cross-platform PostgreSQL database browser desktop app powered by Electron and Pgweb",
+  "main": "electron/main.js",
+  "author": "jackydev95",
+  "license": "MIT",
+  "homepage": "https://github.com/jackydev95/pgweb",
+  "packageManager": "pnpm@10.33.2",
+  "scripts": {
+    "build:backend": "node electron/scripts/build-backend.js",
+    "start": "pnpm run build:backend && node electron/scripts/start.js",
+    "dev": "node electron/scripts/start.js",
+    "dist:dir": "electron-builder --dir",
+    "dist": "electron-builder",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "electron-winstaller",
+      "esbuild"
+    ]
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.jackydev95.pgweb",
+    "productName": "Pgweb",
+    "copyright": "Copyright © 2026 Pgweb Contributors",
+    "beforePack": "electron/scripts/before-pack.js",
+    "directories": {
+      "output": "dist",
+      "buildResources": "electron/build"
+    },
+    "files": [
+      "electron/**/*",
+      "!electron/bin/**/*",
+      "!electron/build/icon.ico",
+      "!electron/scripts/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "electron/bin",
+        "to": "bin",
+        "filter": [
+          "pgweb",
+          "pgweb.exe"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "icon": "electron/build/icon.png",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "icon": "electron/build/icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "linux": {
+      "category": "Development",
+      "icon": "electron/build/icon.png",
+      "target": [
+        "AppImage",
+        "deb"
+      ]
+    }
+  }
+}

@@ -25,6 +25,8 @@ usage:
 	@echo "make docker          : Build docker image"
 	@echo "make docker-release  : Build and tag docker image"
 	@echo "make docker-push     : Push docker images to registry"
+	@echo "make electron-dev    : Build Go sidecar and start Electron desktop app"
+	@echo "make electron-dist   : Package Electron desktop app installer"
 	@echo ""
 
 test:
@@ -55,7 +57,7 @@ release: clean
 
 clean:
 	@echo "Removing all artifacts"
-	@rm -rf ./pgweb ./bin/*
+	@rm -rf ./pgweb ./bin/* ./electron/bin/* ./dist/*
 
 docker:
 	docker build --no-cache -t pgweb .
@@ -71,3 +73,15 @@ docker-release:
 docker-push:
 	docker push $(DOCKER_RELEASE_TAG)
 	docker push $(DOCKER_LATEST_TAG)
+
+electron-install:
+	pnpm install
+
+electron-dev:
+	pnpm start
+
+electron-dist:
+	pnpm run dist
+
+electron-dist-dir:
+	pnpm run dist:dir
